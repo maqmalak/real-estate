@@ -31,6 +31,8 @@ export interface ColumnDef<T> {
   align?: "left" | "right" | "center";
   /** Used for sorting and export. Falls back to row[key]. */
   getValue?: (row: T) => string | number | undefined | null;
+  /** Leave this column off the card view (e.g. it is shown as the card's badge instead). */
+  cardHidden?: boolean;
   headerClassName?: string;
   cellClassName?: string;
 }

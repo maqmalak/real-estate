@@ -303,6 +303,7 @@ def form_meta(doctype: str) -> dict:
 		"search_fields": [f.strip() for f in (meta.search_fields or "").split(",") if f.strip()], "sort_field": meta.sort_field,
 		"sort_order": meta.sort_order, "fields": _fields(meta), "children": children, "module": meta.module,
 		"can_create": frappe.has_permission(doctype, "create"),
+		"has_workflow": bool(frappe.db.exists("Workflow", {"document_type": doctype, "is_active": 1})),
 	}
 
 

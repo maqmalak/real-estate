@@ -42,6 +42,10 @@
   "owners",
   "owners_sqft",
   "geojson",
+  "sb_project_link",
+  "blocks",
+  "cb_project_link",
+  "plot_count",
   "tab_pipeline",
   "stages",
   "tab_diligence",
@@ -71,7 +75,7 @@
    "fieldtype": "Data",
    "label": "Parcel",
    "read_only": 1,
-   "description": "Mauza · khasra"
+   "description": "Mauza \u00b7 khasra"
   },
   {
    "fieldname": "project",
@@ -330,11 +334,32 @@
    "label": "Demo record",
    "hidden": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_project_link",
+   "fieldtype": "Section Break",
+   "label": "On the project map"
+  },
+  {
+   "fieldname": "blocks",
+   "fieldtype": "Data",
+   "label": "Blocks on this land",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_project_link",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "plot_count",
+   "fieldtype": "Int",
+   "label": "Plots on this land",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-06 14:00:00.000000",
+ "modified": "2026-11-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "RE Land",
  "name": "RE Land Parcel",

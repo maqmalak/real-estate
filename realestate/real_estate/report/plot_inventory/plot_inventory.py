@@ -8,6 +8,7 @@ def execute(filters=None):
 	filters = filters or {}
 	group = "plot_size" if filters.get("group_by") == "Plot Size" else "block"
 	conds = {"block": filters["block"]} if filters.get("block") else {}
+	conds["merged_into"] = ("is", "not set")  # plots merged into another are retired, not stock
 	rows = frappe.get_all("RE Plot", conds, [group, "status", "payment_status", "list_price"], limit=0)
 	data = {}
 	for r in rows:

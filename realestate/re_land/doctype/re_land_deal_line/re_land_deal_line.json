@@ -11,9 +11,15 @@
   "line_type",
   "attorney",
   "parcel",
+  "khasra_nos",
   "cb1",
   "kanal",
   "marla",
+  "area_text",
+  "blocks",
+  "purchase_invoice",
+  "balance",
+  "plots",
   "sqft",
   "area_sqft",
   "unit",
@@ -27,7 +33,6 @@
   "net_due",
   "paid_amount",
   "adjusted_amount",
-  "balance",
   "share_pct",
   "status",
   "overdue",
@@ -36,15 +41,13 @@
   "signed_on",
   "thumb_impression",
   "bank_account",
-  "supplier",
-  "purchase_invoice"
+  "supplier"
  ],
  "fields": [
   {
    "fieldname": "ser",
    "fieldtype": "Int",
    "label": "Ser#",
-   "in_list_view": 1,
    "columns": 1,
    "read_only": 1
   },
@@ -54,15 +57,15 @@
    "label": "Owner",
    "options": "RE Land Owner",
    "reqd": 1,
-   "in_list_view": 1,
-   "columns": 2
+   "columns": 2,
+   "in_list_view": 1
   },
   {
    "fieldname": "owner_name",
    "fieldtype": "Data",
-   "label": "Name",
+   "label": "Owner name",
    "read_only": 1,
-   "description": "Name with relation and father / husband name"
+   "columns": 2
   },
   {
    "fieldname": "group_members",
@@ -86,10 +89,10 @@
   {
    "fieldname": "parcel",
    "fieldtype": "Link",
-   "label": "Khasra / parcel",
+   "label": "Khasra",
    "options": "RE Land Parcel",
-   "in_list_view": 1,
-   "columns": 1
+   "columns": 1,
+   "in_list_view": 1
   },
   {
    "fieldname": "cb1",
@@ -99,14 +102,12 @@
    "fieldname": "kanal",
    "fieldtype": "Int",
    "label": "Kanals",
-   "in_list_view": 1,
    "columns": 1
   },
   {
    "fieldname": "marla",
    "fieldtype": "Float",
    "label": "Marlas",
-   "in_list_view": 1,
    "columns": 1,
    "precision": "2"
   },
@@ -129,7 +130,6 @@
    "label": "Unit",
    "options": "Acre\nKanal\nMarla",
    "default": "Kanal",
-   "in_list_view": 1,
    "columns": 1
   },
   {
@@ -144,7 +144,6 @@
    "fieldtype": "Currency",
    "label": "Rate",
    "options": "PKR",
-   "in_list_view": 1,
    "columns": 1
   },
   {
@@ -261,12 +260,47 @@
    "fieldtype": "Link",
    "label": "Purchase invoice",
    "options": "Purchase Invoice",
-   "read_only": 1
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "khasra_nos",
+   "fieldtype": "Data",
+   "label": "Khasra",
+   "fetch_from": "parcel.khasra_nos",
+   "read_only": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "area_text",
+   "fieldtype": "Data",
+   "label": "Area",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "blocks",
+   "fieldtype": "Data",
+   "label": "Block",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "plots",
+   "fieldtype": "Data",
+   "label": "Plots",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "length": 1000
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-05 12:00:00.000000",
+ "modified": "2026-11-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "RE Land",
  "name": "RE Land Deal Line",

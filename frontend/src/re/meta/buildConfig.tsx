@@ -37,6 +37,7 @@ export interface FormMeta {
   issingle: number;
   is_submittable: number;
   title_field?: string | null;
+  has_workflow?: boolean;
   search_fields: string[];
   sort_field?: string;
   sort_order?: string;
@@ -149,7 +150,7 @@ export function buildConfig(meta: FormMeta, base: string, enhancer: Enhancer = {
       // every money column gets a total under the grid (bill charges, installments, allocations…)
       const moneyCols = cols.filter((c) => c.fieldtype === "Currency");
       children.push({
-        key: f.fieldname, label: f.label ?? f.fieldname, doctype: child.doctype, columns: (listed.length ? listed : cols).slice(0, 6),
+        key: f.fieldname, label: f.label ?? f.fieldname, doctype: child.doctype, columns: (listed.length ? listed.slice(0, 8) : cols.slice(0, 6)),
         dialogColumns: cols, readOnly: Boolean(f.read_only), tab: tabLabel, wide: cols.length > 6,
         totals: moneyCols.length
           ? (rows) => [
@@ -197,6 +198,7 @@ export function buildConfig(meta: FormMeta, base: string, enhancer: Enhancer = {
       .map((f) => (f.fieldtype === "Select" ? { field: f.fieldname, label: f.label ?? f.fieldname, options: f.options?.split("\n").filter(Boolean) } : { field: f.fieldname, label: f.label ?? f.fieldname, optionsFrom: f.options })),
     fields,
     children,
+    hasWorkflow: meta.has_workflow ?? undefined,
     titleOf: (v) => (v.name ? `${v.name}${title && v[title] && v[title] !== v.name ? ` · ${String(v[title])}` : ""}` : `New ${singular}`),
     // field defaults, then any ?field=value in the URL (e.g. a "Record payment" button pre-filling the booking)
     defaults: ({ params }) => ({

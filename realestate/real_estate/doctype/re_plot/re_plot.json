@@ -34,6 +34,14 @@
   "land_adjustment",
   "land_deal",
   "society_exempt",
+  "sb_land_title",
+  "title_status",
+  "mauza",
+  "cb_land_title",
+  "khasra_nos",
+  "killa_nos",
+  "land_cost",
+  "land_parcels",
   "tab_geo",
   "map_html",
   "centre_lat",
@@ -286,11 +294,62 @@
    "options": "RE Plot Price",
    "label": "Price History",
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_land_title",
+   "fieldtype": "Section Break",
+   "label": "Land title \u2014 mauza / khasra / killa",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "title_status",
+   "fieldtype": "Select",
+   "label": "Title status",
+   "options": "\nClear\nIn Acquisition\nDisputed\nNot on acquired land",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Worked out from the khasras below: Clear when every khasra is acquired"
+  },
+  {
+   "fieldname": "mauza",
+   "fieldtype": "Data",
+   "label": "Mauza",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_land_title",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "khasra_nos",
+   "fieldtype": "Data",
+   "label": "Khasra no(s)",
+   "read_only": 1,
+   "in_global_search": 1
+  },
+  {
+   "fieldname": "killa_nos",
+   "fieldtype": "Data",
+   "label": "Killa no(s)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "land_cost",
+   "fieldtype": "Currency",
+   "label": "Land cost (share)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "land_parcels",
+   "fieldtype": "Table",
+   "label": "Khasras under it",
+   "options": "RE Land Footprint",
+   "description": "Add the khasra(s) yourself, or leave it to the map: rows from the plot's outline are filled in automatically (Source = Map)."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-06 21:00:00.000000",
+ "modified": "2026-11-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Real Estate",
  "name": "RE Plot",

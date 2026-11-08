@@ -51,7 +51,11 @@ for (const s of shots) {
     if (s.open) { await page.locator("button", { hasText: s.open }).first().click().catch(() => {}); await page.waitForTimeout(2200); }
     if (s.scroll) { await page.getByText(s.scroll, { exact: false }).first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(1000); }
     const file = `${out}/${s.id}.png`;
-    if (s.clip) {
+    if (s.cropFrom) {
+      // a slide-over panel: keep only the right part of the screen (the page behind it is dimmed and blurred)
+      const vw = page.viewportSize().width, vh = page.viewportSize().height;
+      await page.screenshot({ path: file, clip: { x: Math.round(vw * s.cropFrom) + 2, y: s.cropTop ?? 0, width: Math.round(vw * (1 - s.cropFrom)) - 2, height: (s.cropHeight ?? vh) - (s.cropTop ?? 0) } });
+    } else if (s.clip) {
       const el = page.locator(s.clip.startsWith("text=") ? `section:has-text("${s.clip.slice(5)}")` : s.clip).last();
       await el.screenshot({ path: file });
     } else {

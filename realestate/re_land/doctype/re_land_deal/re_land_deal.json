@@ -12,6 +12,10 @@
   "land_owners_type",
   "cb1",
   "project",
+  "sb_project_link",
+  "blocks",
+  "cb_project_link",
+  "plot_count",
   "status",
   "workflow_state",
   "sb_location",
@@ -89,7 +93,11 @@
   "amendments",
   "status_reason",
   "capitalisation_entry",
-  "is_demo"
+  "is_demo",
+  "tab_revisions",
+  "revision_no",
+  "cb_rev",
+  "revision_reason"
  ],
  "fields": [
   {
@@ -477,7 +485,7 @@
    "fieldtype": "Section Break",
    "label": "Transfer costs",
    "collapsible": 0,
-   "description": "Stamp duty, registration, mutation, CVT, 236K advance tax, fees and broker commission — estimated from RE Transfer Cost Rate, posted as purchase invoices into the land cost"
+   "description": "Stamp duty, registration, mutation, CVT, 236K advance tax, fees and broker commission \u2014 estimated from RE Transfer Cost Rate, posted as purchase invoices into the land cost"
   },
   {
    "fieldname": "costs",
@@ -594,11 +602,55 @@
    "label": "Demo record",
    "hidden": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_project_link",
+   "fieldtype": "Section Break",
+   "label": "On the project map"
+  },
+  {
+   "fieldname": "blocks",
+   "fieldtype": "Data",
+   "label": "Blocks on this land",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_project_link",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "plot_count",
+   "fieldtype": "Int",
+   "label": "Plots on this land",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tab_revisions",
+   "fieldtype": "Tab Break",
+   "label": "Revisions"
+  },
+  {
+   "fieldname": "revision_no",
+   "fieldtype": "Int",
+   "label": "Current revision",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb_rev",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revision_reason",
+   "fieldtype": "Small Text",
+   "label": "Reason for this change",
+   "no_copy": 1,
+   "description": "Saved with the next revision of this deal (e.g. \"Rate revised after negotiation on 5 Nov\"), then cleared."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-06 18:00:00.000000",
+ "modified": "2026-11-09 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "RE Land",
  "name": "RE Land Deal",

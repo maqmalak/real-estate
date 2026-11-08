@@ -44,7 +44,7 @@ class RELandDeal(Document):
 				frappe.throw(_("Owner lines of an approved deal are added through an amendment (row {0})").format(row.idx))
 			if (row.status == "Cancelled") != (prev.status == "Cancelled"):
 				frappe.throw(_("Row {0} ({1}): owners are cancelled or restored through an amendment").format(row.idx, row.owner_name))
-			changed = [f for f in LOCKED_FIELDS if str(prev.get(f) or "") != str(row.get(f) or "")]
+			changed = [f for f in LOCKED_FIELDS if not _same(prev.get(f), row.get(f))]
 			if changed:
 				frappe.throw(_("Row {0} ({1}): {2} cannot change on an approved deal — request an amendment").format(
 					row.idx, row.owner_name, ", ".join(changed)), title=_("Approved deal"))
@@ -63,6 +63,7 @@ class RELandDeal(Document):
 				r.ser = nxt
 			o = frappe.db.get_value("RE Land Owner", r.land_owner, ["display_name", "supplier", "iban", "bank_name"], as_dict=True) or {}
 			r.owner_name = o.get("display_name") or r.land_owner
+			r.area_text = area_text(r)
 			r.supplier = o.get("supplier")
 			if not r.bank_account and o.get("iban"):
 				r.bank_account = " ".join(x for x in (o.get("bank_name"), o.get("iban")) if x)
@@ -413,3 +414,19 @@ class RELandDeal(Document):
 		self.flags.amending = True
 		self.save()
 		self.add_comment("Info", _("Deal {0}{1}").format(self.status, f": {reason}" if reason else ""))
+
+
+def area_text(r) -> str:
+	"""Kanal-Marla(-sqft) of an owner line, e.g. 7K-8M."""
+	parts = [f"{cint(r.kanal)}K" if cint(r.kanal) else "", f"{flt(r.marla):g}M" if flt(r.marla) else "", f"{flt(r.sqft):g}sqft" if flt(r.sqft) else ""]
+	return "-".join(p for p in parts if p) or "—"
+
+
+def _same(a, b) -> bool:
+	"""Value equality across what the form sends and what the database holds (16 vs 16.0, "" vs None, date vs "2025-03-31")."""
+	if isinstance(a, (int, float)) or isinstance(b, (int, float)):
+		try:
+			return abs(flt(a) - flt(b)) < 1e-6
+		except (TypeError, ValueError):
+			pass
+	return str(a or "").strip() == str(b or "").strip()

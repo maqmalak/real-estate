@@ -9,6 +9,8 @@ def execute(filters=None):
 	for f in ("block", "status", "agent"):
 		if filters.get(f):
 			conds[f] = filters[f]
+	if not filters.get("status"):
+		conds["status"] = ("!=", "Cancelled")  # a cancelled booking is not due (pick status Cancelled to see them)
 	bookings = frappe.get_list("RE Booking", filters=conds,  # get_list: an agent only gets their own bookings
 							  fields= ["name", "customer", "customer_name", "mobile_no", "plot", "block", "agent", "net_price",
 													"paid_amount", "outstanding_amount", "overdue_amount", "overdue_since", "next_due_date",

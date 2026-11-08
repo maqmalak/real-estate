@@ -92,7 +92,17 @@ export function AppShell() {
               />
             ) : gated && appsLoading ? null : (
               <>
-                {context.returnTo && (
+                {/* opened from a link field on another record: back to exactly that record */}
+                {(location.state as { from?: string } | null)?.from && (
+                  <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/[0.06] px-3 py-2 text-xs">
+                    <button type="button" onClick={() => navigate((location.state as { from: string }).from)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-2.5 py-1 font-semibold text-white shadow-sm hover:brightness-110">
+                      <ArrowLeft className="h-3.5 w-3.5" /> Back to {(location.state as { fromLabel?: string }).fromLabel || "previous page"}
+                    </button>
+                    <span className="text-muted-foreground">Opened from a linked field on that record.</span>
+                  </div>
+                )}
+                {context.returnTo && !(location.state as { from?: string } | null)?.from && (
                   <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3 py-2 text-xs">
                     <button type="button" onClick={() => navigate(context.returnTo!)}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 font-semibold text-primary-foreground shadow-sm hover:brightness-110">

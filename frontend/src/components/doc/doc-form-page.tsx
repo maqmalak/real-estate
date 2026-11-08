@@ -6,7 +6,7 @@ import { DropdownMenu, type DropdownItem } from "@/components/ui/dropdown-menu";
 import { deskUrl, docUrl } from "@/app/doc-routes";
 import { PrintDialog } from "./print-dialog";
 import useSWR from "swr";
-import { GitBranch } from "lucide-react";
+import { GitBranch, Sparkles } from "lucide-react";
 import { postCall } from "@/services/frappe";
 import { DOC_MAKES, DOC_STATUS_ACTIONS, runStatusAction } from "./doc-actions-menu";
 import { PageHeader } from "@/components/common/page-header";
@@ -23,6 +23,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { notifyDataChanged } from "@/hooks/useRealtime";
 import { humanizeError } from "@/services/frappe";
 import type { ChildRows, ChildTableSpec, DocConfig, DocField, DocValues, ExtraContext, FormAction } from "./doc-config";
+import { InsightsTab } from "./insights-tab";
 import { ConnectionsPanel } from "./connections-panel";
 import { ActivityTimeline, DocActionsPanel } from "@/components/common/activity-panel";
 import { cn } from "@/utils/cn";
@@ -119,8 +120,11 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
 
   // Workflow: the transitions the current user may take from the document's state (none when no workflow).
   const { data: transitions, mutate: refreshTransitions } = useSWR(
-    !isNew && doc ? `wf-transitions:${config.doctype}:${routeName}:${(doc as Doc).modified}` : null,
-    () => postCall<{ action: string; next_state: string }[]>("frappe.model.workflow.get_transitions", { doc: JSON.stringify(doc) }).catch(() => []),
+    !isNew && doc && config.hasWorkflow !== false ? `wf-transitions:${config.doctype}:${routeName}:${(doc as Doc).modified}` : null,
+    // one button per action: a step allowed for two of the user's roles comes back twice
+    () => postCall<{ action: string; next_state: string }[]>("frappe.model.workflow.get_transitions", { doc: JSON.stringify(doc) })
+      .then((ts) => (ts ?? []).filter((t, i, all) => all.findIndex((x) => x.action === t.action && x.next_state === t.next_state) === i))
+      .catch(() => []),
     { revalidateOnFocus: false },
   );
   const [wfBusy, setWfBusy] = useState<string | null>(null);
@@ -363,8 +367,11 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
   const extraCtx: ExtraContext = { name: routeName, isNew, docstatus, readOnly: Boolean(readOnly), values, rows, reload: () => void mutate(), patch: applyPatch };
   const connectionsOn = config.connections !== false && !isNew && !config.single;
   const activityOn = !isNew && !config.single;
-  const showTabBar = tabs.length > 1 || connectionsOn || activityOn;
-  const currentTab = tabs.some((t) => t.label === activeTab) || (activeTab === "Connections" && connectionsOn) || (activeTab === "Activity" && activityOn) ? activeTab : tabs[0]?.label ?? "";
+  // a saved record opens on Insights (its panels, figures, tables and related records); the fields follow
+  const insightsOn = !isNew && !config.single && config.insightsTab !== false;
+  const showTabBar = tabs.length > 1 || connectionsOn || activityOn || insightsOn;
+  const currentTab = tabs.some((t) => t.label === activeTab) || (activeTab === "Connections" && connectionsOn) || (activeTab === "Activity" && activityOn) || (activeTab === "Insights" && insightsOn)
+    ? activeTab : insightsOn && !activeTab ? "Insights" : tabs[0]?.label ?? "";
   // Assigned to / attachments / tags / shared-with sit beside the Activity tab only — the other tabs get the full width
   // forms without a tab bar keep the panel as a sidebar; with tabs it lives inside the Activity tab
   const sidebarOn = activityOn && !!routeName && !showTabBar;
@@ -560,10 +567,10 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
         <>
           <div className="sticky top-14 z-20 -mx-1 overflow-x-auto rounded-xl border border-border bg-card/90 p-1 shadow-sm backdrop-blur scrollbar-thin">
             <div role="tablist" className="flex min-w-max gap-1">
-              {[...tabs.map((t) => t.label), ...(connectionsOn ? ["Connections"] : []), ...(activityOn ? ["Activity"] : [])].map((label) => {
+              {[...(insightsOn ? ["Insights"] : []), ...tabs.map((t) => t.label), ...(connectionsOn ? ["Connections"] : []), ...(activityOn ? ["Activity"] : [])].map((label) => {
                 const t = tabs.find((x) => x.label === label);
                 const n = t ? tabErrorCount(t, errors) : 0;
-                const TabIcon = label === "Connections" ? Link2 : label === "Activity" ? History : config.tabIcons?.[label];
+                const TabIcon = label === "Insights" ? Sparkles : label === "Connections" ? Link2 : label === "Activity" ? History : config.tabIcons?.[label];
                 const on = currentTab === label;
                 return (
                   <button
@@ -585,7 +592,9 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
               })}
             </div>
           </div>
-          {currentTab === "Connections" && routeName ? (
+          {currentTab === "Insights" && routeName ? (
+            <InsightsTab config={config} ctx={extraCtx} values={values} rows={rows} onOpen={setActiveTab} />
+          ) : currentTab === "Connections" && routeName ? (
             <ConnectionsPanel key={config.doctype} doctype={config.doctype} name={routeName} />
           ) : currentTab === "Activity" && routeName ? (
             // Comments, field changes and emails — with "New Email" (Quill composer), like the desk's timeline.

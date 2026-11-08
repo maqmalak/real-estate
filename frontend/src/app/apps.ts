@@ -145,7 +145,7 @@ export const APPS: AppTile[] = [
   { id: "re-land-legal", label: "Due Diligence", tagline: "Checks · Cases", group: "Land Acquisition", icon: Scale, to: "/re/land/legal", apps: ["realestate"], roles: LAND_TILE_ROLES,
     description: "The due-diligence checklist per khasra and the court cases with their hearings.",
     colorClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400", features: ["9 checks", "Hearings", "Disputes"] },
-  { id: "re-land-reports", label: "Land Reports", tagline: "14 reports · Excel · PDF", group: "Land Acquisition", icon: FileText, to: "/re/reports?r=Land%20Purchase%20Status", apps: ["realestate"], roles: LAND_TILE_ROLES,
+  { id: "re-land-reports", label: "Land Reports", tagline: "15 reports · Excel · PDF", group: "Land Acquisition", icon: FileText, to: "/re/reports?r=Land%20Purchase%20Status", apps: ["realestate"], roles: LAND_TILE_ROLES,
     description: "Land purchase status, owner ledgers and trial balance, payables aging, payments due, cost per kanal, registry pending and the litigation register.",
     colorClass: "bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-400", features: ["Purchase status", "Owners trial balance", "Payables aging", "Litigation"] },
   { id: "re-land-cases", label: "Court Cases", tagline: "Hearings", group: "Land Acquisition", icon: Gavel, to: "/re/d/re-land-case", apps: ["realestate"], roles: LAND_TILE_ROLES,

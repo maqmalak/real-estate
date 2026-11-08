@@ -2,14 +2,15 @@
 import {
   Archive, Building, CalendarCheck, ClipboardList, FileBadge, FileText, Grid3x3, HandCoins, Layers, ListChecks, Map, MapPinned,
   Megaphone, MessageCircle, MessagesSquare, Receipt, Ruler, Settings, Upload, Wallet, Wrench, Zap, Repeat2, Ban, Combine, BadgePercent,
-  CheckCircle2, XCircle, Send, Gavel, LandPlot, ScrollText, UserSquare2, CalendarRange, type LucideIcon,
+  CheckCircle2, XCircle, Send, Gavel, LandPlot, ScrollText, UserSquare2, CalendarRange, History, type LucideIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { Link, useSearchParams } from "react-router-dom";
 import type { DocConfig, DocValues, ExtraContext, FormAction } from "@/components/doc/doc-config";
 import { get } from "@/re/lib/api";
 import { callDocMethod, humanizeError, postCall } from "@/services/frappe";
 import { slugOf, type Enhancer } from "./meta/buildConfig";
-import { PlanPreview } from "./components/record/PlanPreview";
+import { BookingPlanPreview, PlanPreview } from "./components/record/PlanPreview";
 import { PlanCards, PlanUsage } from "./components/record/PlanInsights";
 import { CommissionPay } from "./components/record/CommissionPay";
 import { openGenerateDocs } from "./components/record/GenerateDocs";
@@ -24,6 +25,7 @@ import { AreaMap } from "./components/map/AreaMap";
 import { LocationCapture } from "./components/map/LocationCapture";
 import { ImportPreview } from "./components/map/ImportPreview";
 import { PlotProfile } from "./components/record/PlotProfile";
+import { DealRevisions, RevisionBadge } from "./components/land/DealRevisions";
 
 export interface ReDoc {
   doctype: string;
@@ -117,6 +119,17 @@ const run = (doctype: string, method: string, done: string) => async (c: ExtraCo
     toast.error(humanizeError(e));
   }
 };
+
+/** Deal list: show only revised deals, or all again. */
+function RevisedToggle() {
+  const [params] = useSearchParams();
+  const on = params.get("revised") === "1";
+  return (
+    <Link to={on ? "?" : "?revised=1"} className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition ${on ? "border-violet-600 bg-violet-600 text-white shadow-sm" : "border-violet-400/50 bg-violet-500/10 text-violet-700 hover:bg-violet-500/15 dark:text-violet-300"}`}>
+      <History className="h-4 w-4" />{on ? "Show all deals" : "Revised deals"}
+    </Link>
+  );
+}
 
 const extend = (patch: (c: DocConfig) => Partial<DocConfig>) => (c: DocConfig): DocConfig => ({ ...c, ...patch(c) });
 
@@ -216,8 +229,13 @@ export const ENHANCERS: Record<string, Enhancer> = {
     subtitle: "Land purchase deals and agreements to sell — owner lines, extensions, seller schedules and amendments",
     extend: extend((c) => ({
       actions: [...landDealActions(), ...docActions("RE Land Deal", ["Land Purchase Agreement", "Land Final Settlement"])],
+      tabPanels: { Revisions: { after: (ctx: ExtraContext) => <DealRevisions name={ctx.isNew ? undefined : ctx.name} current={Number(ctx.values.revision_no ?? 0) || undefined} /> } },
       topFilters: { searchLabel: "Deal / description", fields: [{ field: "status", label: "Status" }, { field: "land_owners_type", label: "Owners" }, { field: "land_for", label: "Land for" }] },
-      listFields: Array.from(new Set([...c.listFields, "description", "deal_date", "land_for", "land_owners_type", "deal_area_display", "net_due_amount", "balance_amount", "status", "overdue_lines"])),
+      listFields: Array.from(new Set([...c.listFields, "description", "deal_date", "land_for", "land_owners_type", "deal_area_display", "net_due_amount", "balance_amount", "status", "overdue_lines", "revision_no"])),
+      columns: [c.columns[0], { key: "revision_no", label: "Revision", sortable: true, cardHidden: true, render: (r) => <RevisionBadge n={Number(r.revision_no ?? 1)} /> }, ...c.columns.slice(1)],
+      rowBadge: (r) => <RevisionBadge n={Number(r.revision_no ?? 1)} quiet />,
+      urlFlags: [{ param: "revised", label: "Revised deals only", filters: () => [["revision_no", ">", 1]] }],
+      listActions: <RevisedToggle />,
       summary: (v) => [
         { label: "Contract", value: String(v.status ?? "Draft"), tone: statusTone(v.status) },
         { label: "Approval", value: String(v.workflow_state ?? "Draft"), tone: v.workflow_state === "Approved" ? "emerald" : v.workflow_state === "Rejected" ? "rose" : "amber" },
@@ -300,7 +318,7 @@ export const ENHANCERS: Record<string, Enhancer> = {
     subtitle: "Plot sizes and prices — compare sell-through, stock, pace, price per marla and collections",
     extend: extend(() => ({
       listHeaderExtra: <SizeInsights />,
-      tabPanels: { Details: { before: (ctx: ExtraContext) => (ctx.isNew ? null : <SizeInsights fixed={ctx.name} />) } },
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : <SizeInsights fixed={ctx.name} />),
     })),
   },
   "RE Block": {
@@ -313,8 +331,8 @@ export const ENHANCERS: Record<string, Enhancer> = {
         { key: "__sold", label: "Sold · availability", sortable: false, render: (r: Record<string, unknown>) => <BlockGauge block={String(r.name)} /> },
         { key: "__stock", label: "Unsold stock", sortable: false, align: "right" as const, render: (r: Record<string, unknown>) => <BlockStock block={String(r.name)} /> },
       ],
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : <BlockProfile block={ctx.name} />),
       tabPanels: { Details: {
-        before: (ctx: ExtraContext) => (ctx.isNew ? null : <BlockProfile block={ctx.name} />),
         after: (ctx: ExtraContext) => <LocationCapture mode="shape" values={ctx.values} patch={ctx.patch} readOnly={ctx.readOnly} geoField="geojson" title="Block outline" />,
       } },
     })),
@@ -324,8 +342,8 @@ export const ENHANCERS: Record<string, Enhancer> = {
     subtitle: "Housing schemes — land use, sell-through, collections and development progress",
     extend: extend(() => ({
       listHeaderExtra: <ProjectCards />,
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : <ProjectProfile project={ctx.name} />),
       tabPanels: { Details: {
-        before: (ctx: ExtraContext) => (ctx.isNew ? null : <ProjectProfile project={ctx.name} />),
         after: (ctx: ExtraContext) => <LocationCapture mode="point" values={ctx.values} patch={ctx.patch} readOnly={ctx.readOnly} latField="centre_lat" lngField="centre_lng" title="Scheme centre (map default view)" />,
       } },
     })),
@@ -336,7 +354,7 @@ export const ENHANCERS: Record<string, Enhancer> = {
     extend: extend(() => ({
       listHeaderExtra: <PlanCards />,
       sectionRows: [["Booking & down payment", "Balloon payments", "Development charges"]],
-      tabPanels: { Details: { before: (ctx: ExtraContext) => (ctx.isNew ? null : <PlanUsage plan={ctx.name} />) } },
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : <PlanUsage plan={ctx.name} />),
       extra: (ctx: ExtraContext) => <PlanPreview values={ctx.values} />,
     })),
   },
@@ -344,6 +362,9 @@ export const ENHANCERS: Record<string, Enhancer> = {
     icon: ClipboardList,
     subtitle: "Plot bookings with installment plans — each posts a Sales Invoice; receipts post Payment Entries",
     extend: extend((c) => ({
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : (
+        <BookingPlanPreview plan={ctx.values.payment_plan as string | undefined} price={Number(ctx.values.net_price ?? 0)} start={ctx.values.booking_date as string | undefined} />
+      )),
       // only plots that can be booked; the dropdown shows status, block, size and price
       fields: c.fields.map((f) => (f.fieldname === "plot" ? { ...f, filters: [["status", "in", ["Available", "Reserved"]]] } : f)),
       linkEffects: {
@@ -389,6 +410,7 @@ export const ENHANCERS: Record<string, Enhancer> = {
     icon: Wallet,
     subtitle: "Receipts against bookings and society bills — each posts a Payment Entry",
     extend: extend(() => ({
+      insightsTab: false, // a receipt opens on its details
       summary: (v) => [{ label: "Amount", value: money(v.amount), tone: "emerald" }, { label: "Against", value: String(v.payment_against ?? "—"), tone: "sky" }],
       actions: [
         { label: "Open Payment Entry", icon: Receipt, show: (x) => Boolean(x.values.payment_entry), run: (x) => go(`/accounting/payment-entries/${encodeURIComponent(String(x.values.payment_entry))}`)() },
@@ -442,8 +464,8 @@ export const ENHANCERS: Record<string, Enhancer> = {
       // plots merged into another (e.g. A-118 + A-119 → A-118/119) are superseded: hidden here, reachable from the merged plot
       baseFilters: [["merged_into", "is", "not set"]],
       listHeaderExtra: <PlotInsights />,
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : <><PlotProfile plot={ctx.name} /><AreaMap plot={ctx.name} height={340} /></>),
       tabPanels: {
-        Details: { before: (ctx: ExtraContext) => (ctx.isNew ? null : <><PlotProfile plot={ctx.name} /><AreaMap plot={ctx.name} height={340} /></>) },
         Map: { before: (ctx: ExtraContext) => (<>
           <LocationCapture mode="shape" values={ctx.values} patch={ctx.patch} readOnly={ctx.readOnly} geoField="geojson" latField="centre_lat" lngField="centre_lng" title="Plot location & outline" />
           {!ctx.isNew && <AreaMap plot={ctx.name} height={480} />}

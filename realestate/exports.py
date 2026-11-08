@@ -38,6 +38,7 @@ REPORTS = {
 	"Transfer Cost Summary": ("Land", ["from_date", "to_date"]),
 	"Pending Registry and Mutation": ("Land", []),
 	"Litigation Register": ("Land", ["open_only"]),
+	"Land Title Register": ("Land", ["block", "not_clear_only"]),
 	"Lead Conversion": ("CRM", []),
 	"Leads by Source": ("CRM", []),
 	"Agent Activity": ("CRM", []),
@@ -74,6 +75,7 @@ DESCRIPTIONS = {
 	"Transfer Cost Summary": "Stamp duty, registration, mutation, CVT, 236K and fees per deal (estimated from the rate table)",
 	"Pending Registry and Mutation": "Owners not yet registered, with the registry deadline and readiness",
 	"Litigation Register": "Court cases over khasras with the area affected and the next hearing",
+	"Land Title Register": "Every plot with the mauza, square, killa and khasra it stands on, the deal, land cost and title status",
 	"Lead Conversion": "Leads through the pipeline to deals and bookings",
 	"Leads by Source": "Where leads come from and how they convert",
 	"Agent Activity": "Calls, visits, chats and bookings per agent",
@@ -92,7 +94,7 @@ def _filters(report, raw):
 		f.setdefault("to_date", nowdate())
 	if "window" in accepted:
 		f.setdefault("window", "Month")
-	for flag in ("balance_only", "matured_unpaid", "open_only"):
+	for flag in ("balance_only", "matured_unpaid", "open_only", "not_clear_only"):
 		if flag in f:
 			f[flag] = 1 if str(f[flag]).lower() in ("1", "true", "yes", "on") else 0
 	if "min_months" in accepted:

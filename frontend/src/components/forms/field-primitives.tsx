@@ -1,7 +1,9 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useFrappeGetDocList } from "frappe-react-sdk";
-import { Link as LinkIcon, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, Link as LinkIcon, Plus, Search, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { docUrl } from "@/app/doc-routes";
 import { LinkQuickCreateDialog, useQuickCreate } from "./link-quick-create";
 import { useSelectedCompany } from "@/hooks/useCompanyContext";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -96,6 +98,8 @@ export function applyFetchFrom(
 
 /** Title / search fields per common link doctypes. */
 const LINK_TITLE_FIELDS: Record<string, string> = {
+  "RE Land Owner": "display_name",
+  "RE Land Parcel": "khasra_nos",
   Customer: "customer_name",
   Supplier: "supplier_name",
   Item: "item_name",
@@ -117,7 +121,14 @@ const LINK_DETAILS: Record<string, { fields: string[]; search?: string[]; status
     describe: (d) => [d.block, d.plot_size, d.list_price ? `Rs ${(Number(d.list_price) / 1e5).toFixed(1)} Lac` : "", d.street, d.is_corner ? "Corner" : ""].filter(Boolean).join(" · "),
   },
   Customer: { fields: ["mobile_no", "re_cnic"], search: ["mobile_no"], describe: (d) => [d.mobile_no, d.re_cnic].filter(Boolean).join(" · ") },
+  "RE Land Owner": { fields: ["cnic", "mobile_no"], search: ["owner_name", "father_name", "cnic"], describe: (d) => [d.cnic, d.mobile_no].filter(Boolean).join(" · ") },
+  "RE Land Parcel": {
+    fields: ["mauza", "square_no", "killa_nos", "area_display", "stage"], search: ["mauza", "killa_nos", "location_index"], status: "stage",
+    describe: (d) => [d.mauza, d.square_no ? `Sq ${d.square_no}` : "", d.killa_nos ? `Killa ${d.killa_nos}` : "", d.area_display].filter(Boolean).join(" · "),
+  },
 };
+/** Link targets whose picked value shows the title (owner name, khasra no) instead of the record id. */
+const SHOW_TITLE = new Set(["RE Land Owner", "RE Land Parcel"]);
 
 /** Title/search field for a Link doctype — exported so callers needing the
  * actual display value (not just the id) for a Dynamic Link selection, e.g.
@@ -150,6 +161,21 @@ export function FrappeLinkField({
 }) {
   const doctype = String(meta.options ?? "");
   const titleField = linkTitleField(doctype);
+  const navigate = useNavigate();
+  const location = useLocation();
+  /** Open the linked record; the page it opens shows "Back to <this page>". Ctrl / Cmd / middle click: a new tab. */
+  const openLinked = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!value || !doctype) return;
+    const u = docUrl(doctype, value);
+    if (u.external || e.ctrlKey || e.metaKey || e.button === 1) {
+      window.open(u.href, "_blank", "noopener");
+      return;
+    }
+    navigate(u.href, { state: { from: location.pathname + location.search, fromLabel: document.title.split(" | ")[0] || location.pathname } });
+  };
+  const showClear = allowClear && Boolean(value) && !disabled;
   const quick = useQuickCreate(doctype, allowCreate && !disabled);
   const creatable = allowCreate && !disabled && Boolean(quick);
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -177,7 +203,11 @@ export function FrappeLinkField({
   const updateMenuPos = React.useCallback(() => {
     const el = wrapperRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
+    const r0 = el.getBoundingClientRect();
+    // at least 340px wide (grid cells are narrow), kept on screen
+    const width = Math.max(r0.width, Math.min(340, window.innerWidth - 16));
+    const left = Math.max(8, Math.min(r0.left, window.innerWidth - width - 8));
+    const rect = { top: r0.top, bottom: r0.bottom, left, width };
     const gap = 4;
     const desiredMax = 352; // 22rem — matches the intended "long list" height
     const spaceBelow = window.innerHeight - rect.bottom - gap;
@@ -260,6 +290,15 @@ export function FrappeLinkField({
     if (error && onError) onError(`Could not search ${doctype}`);
   }, [error, doctype, onError]);
 
+  // the picked value's title (e.g. the owner's name for RE-LO-00050), shown while the field is not being edited
+  const showTitle = SHOW_TITLE.has(doctype) && titleField !== "name" && Boolean(value);
+  const { data: picked } = useFrappeGetDocList<Record<string, any>>(
+    doctype,
+    { fields: ["name", titleField] as any, filters: [["name", "=", value ?? ""]] as any, limit: 1 },
+    showTitle ? `micromax.linktitle.${doctype}.${value}` : null,
+  );
+  const pickedTitle = showTitle ? String(picked?.[0]?.[titleField] ?? "") : "";
+
   const results = (data ?? []).map((d) => {
     const title = titleField !== "name" ? d[titleField] : undefined;
     const label = title && title !== d.name ? `${title} (${d.name})` : String(d.name ?? "");
@@ -279,8 +318,9 @@ export function FrappeLinkField({
         <div className="relative">
           <LinkIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            className="h-9 w-full rounded-md border border-input bg-transparent pl-9 pr-8 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-muted/50 disabled:text-foreground dark:disabled:bg-white/[0.04]"
-            value={focused ? query : value ?? ""}
+            className={`h-9 w-full rounded-md border border-input bg-transparent pl-9 ${value ? (showClear ? "pr-14" : "pr-8") : "pr-8"} text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-muted/50 disabled:text-foreground dark:disabled:bg-white/[0.04]`}
+            value={focused ? query : pickedTitle || (value ?? "")}
+            title={pickedTitle && value ? `${pickedTitle} (${value})` : undefined}
             placeholder={meta.placeholder ?? `Search ${meta.label ?? doctype}…`}
             disabled={disabled || !doctype}
             onChange={(e) => {
@@ -327,7 +367,21 @@ export function FrappeLinkField({
               }
             }}
           />
-          {allowClear && value && (
+          {value && doctype && !focused && (
+            <a
+              href={docUrl(doctype, value).href}
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={openLinked}
+              onAuxClick={openLinked}
+              className={`absolute top-1/2 -translate-y-1/2 rounded p-0.5 text-primary hover:bg-primary/10 ${showClear ? "right-7" : "right-2"}`}
+              title={`Open ${meta.label ?? doctype} ${value}`}
+              aria-label={`Open ${meta.label ?? doctype} ${value}`}
+            >
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
+          )}
+          {showClear && (
             <button
               type="button"
               tabIndex={-1}
@@ -407,7 +461,8 @@ export function FrappeLinkField({
       {creatable && (
         <button
           type="button"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          // hidden inside grid cells (room for the value); "Create …" stays in the dropdown there
+          className="link-create-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [td_&]:hidden"
           title={`New ${(quick?.label ?? doctype)}`}
           aria-label={`Create new ${(quick?.label ?? doctype)}`}
           // mousedown keeps the search input from blurring first, so its typed text is still available to seed the dialog

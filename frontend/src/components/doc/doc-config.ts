@@ -132,6 +132,10 @@ export interface DocConfig {
   useScopeFilters?: (company?: string) => unknown[][] | undefined;
   listActions?: ReactNode;
   listHeaderExtra?: ReactNode;
+  /** A small marker shown on a record's card (and anywhere the list wants it), e.g. "Revised · R3". */
+  rowBadge?: (row: Record<string, unknown>) => ReactNode;
+  /** false when the DocType has no active workflow: the form skips asking for workflow transitions. */
+  hasWorkflow?: boolean;
 
   // ---- form ------------------------------------------------------------------------------------
   fields: DocField[];
@@ -146,6 +150,10 @@ export interface DocConfig {
   linkEffects?: Record<string, (value: any, values: DocValues) => Promise<FormPatch | void> | FormPatch | void>;
   /** Extra sections rendered below the form (panels, related lists…). */
   extra?: (ctx: ExtraContext) => ReactNode;
+  /** Panels for the record's Insights tab (the first tab of a saved record), above key figures, tables and related records. */
+  insights?: (ctx: ExtraContext) => ReactNode;
+  /** false: no Insights tab on this DocType's form. */
+  insightsTab?: boolean;
   /** Panels inside a form tab (keyed by tab label): `before` the tab's fields, `after` its child tables. */
   tabPanels?: Record<string, { before?: (ctx: ExtraContext) => ReactNode; after?: (ctx: ExtraContext) => ReactNode }>;
   /** "Connections" tab listing linked documents (server: mm_core.connections.get_connections). On by default;

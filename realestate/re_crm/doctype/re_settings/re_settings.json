@@ -76,6 +76,7 @@
   "land_province",
   "land_payment_approval_limit",
   "land_due_window_days",
+  "land_title_check",
   "land_cb1",
   "land_supplier_group",
   "land_cwip_account",
@@ -541,12 +542,20 @@
    "fieldtype": "Link",
    "label": "Land item (non-stock)",
    "options": "Item"
+  },
+  {
+   "fieldname": "land_title_check",
+   "fieldtype": "Select",
+   "label": "Booking a plot whose land is not clear",
+   "options": "Warn\nBlock\nOff",
+   "default": "Warn",
+   "description": "Warn: show a notice. Block: refuse plots on disputed land or land not acquired. Off: no check."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-05 12:00:00.000000",
+ "modified": "2026-11-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "RE CRM",
  "name": "RE Settings",

@@ -15,21 +15,23 @@ def execute(filters=None):
 	for r in rows:
 		key = getdate(r.posting_date).strftime("%Y-%m")
 		m = months.setdefault(key, {"month": getdate(r.posting_date).strftime("%b %Y"), "key": key, "count": 0, "total": 0,
-									"installments": 0, "bills": 0, **{frappe.scrub(x): 0 for x in modes}})
+									"installments": 0, "bills": 0, "surcharges": 0, **{frappe.scrub(x): 0 for x in modes}})
 		m["count"] += 1
 		m["total"] += r.amount
 		m[frappe.scrub(r.mode_of_payment)] += r.amount
-		m["installments" if r.payment_against == "Booking" else "bills"] += r.amount
+		m["installments" if r.payment_against == "Booking" else "surcharges" if r.payment_against == "Surcharge" else "bills"] += r.amount
 	data = sorted(months.values(), key=lambda m: m["key"])
 	cur = {"fieldtype": "Currency", "options": "PKR", "width": 130}
 	columns = [{"fieldname": "month", "label": _("Month"), "fieldtype": "Data", "width": 100},
 			   {"fieldname": "count", "label": _("Receipts"), "fieldtype": "Int", "width": 80},
-			   {"fieldname": "installments", "label": _("Installments"), **cur}, {"fieldname": "bills", "label": _("Society Bills"), **cur}]
+			   {"fieldname": "installments", "label": _("Installments"), **cur}, {"fieldname": "bills", "label": _("Society Bills"), **cur},
+			   {"fieldname": "surcharges", "label": _("Surcharges"), **cur}]
 	columns += [{"fieldname": frappe.scrub(x), "label": x, **cur} for x in modes]
 	columns += [{"fieldname": "total", "label": _("Total"), **cur}]
 	chart = {"data": {"labels": [d["month"] for d in data], "datasets": [
-		{"name": _("Installments"), "values": [d["installments"] for d in data]}, {"name": _("Society Bills"), "values": [d["bills"] for d in data]}]},
-		"type": "bar", "barOptions": {"stacked": 1}, "colors": ["#0f766e", "#f59e0b"]}
+		{"name": _("Installments"), "values": [d["installments"] for d in data]}, {"name": _("Society Bills"), "values": [d["bills"] for d in data]},
+		{"name": _("Surcharges"), "values": [d["surcharges"] for d in data]}]},
+		"type": "bar", "barOptions": {"stacked": 1}, "colors": ["#0f766e", "#f59e0b", "#e11d48"]}
 	summary = [{"label": _("Collected"), "value": sum(d["total"] for d in data), "datatype": "Currency", "currency": "PKR", "indicator": "Green"},
 			   {"label": _("Receipts"), "value": sum(d["count"] for d in data), "indicator": "Blue"}]
 	return columns, data, None, chart, summary

@@ -264,7 +264,7 @@ export function ReportsPage() {
                   </div>
                 </div>
               )}
-              {([["balance_only", "Owners with balance only"], ["matured_unpaid", "Matured but unpaid"], ["open_only", "Open cases only"]] as const).filter(([k]) => entry.filters.includes(k)).map(([k, label]) => (
+              {([["balance_only", "Owners with balance only"], ["matured_unpaid", "Matured but unpaid"], ["open_only", "Open cases only"], ["not_clear_only", "Title not clear only"]] as const).filter(([k]) => entry.filters.includes(k)).map(([k, label]) => (
                 <label key={k} className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium">
                   <input type="checkbox" className="size-4 accent-[hsl(var(--primary))]" checked={value(k) === "1"} onChange={(e) => setF(k, e.target.checked ? "1" : "")} />{label}
                 </label>

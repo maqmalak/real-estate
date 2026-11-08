@@ -49,9 +49,13 @@ function insights(rows: Row[], total: number, start: string): Highlight[] {
   return out;
 }
 
-export function PlanPreview({ values }: { values: DocValues }) {
-  const [price, setPrice] = useState(10_000_000);
-  const [start, setStart] = useState(todayISO());
+export function PlanPreview({ values, initialPrice, initialStart, title = "Schedule preview", subtitle, fixed }: {
+  values: DocValues; initialPrice?: number; initialStart?: string; title?: string; subtitle?: string;
+  /** a booking's own plan: no sample plot prices or price slider */
+  fixed?: boolean;
+}) {
+  const [price, setPrice] = useState(initialPrice && initialPrice > 0 ? initialPrice : 10_000_000);
+  const [start, setStart] = useState(initialStart || todayISO());
   const [plan, setPlan] = useState("");
   const [openYears, setOpenYears] = useState<Set<string>>(new Set());
   const { dark } = useTheme();
@@ -96,8 +100,8 @@ export function PlanPreview({ values }: { values: DocValues }) {
         <div className="flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 text-white shadow-md shadow-teal-500/30"><CalendarRange className="size-4" /></span>
           <div>
-            <h3 className="font-semibold">Schedule preview {isFetching && <span className="ml-1 inline-block size-2 animate-pulse rounded-full bg-primary align-middle" />}</h3>
-            <p className="text-xs text-muted-foreground">Updates as you edit the plan · pick a plot price and booking date</p>
+            <h3 className="font-semibold">{title} {isFetching && <span className="ml-1 inline-block size-2 animate-pulse rounded-full bg-primary align-middle" />}</h3>
+            <p className="text-xs text-muted-foreground">{subtitle ?? "Updates as you edit the plan · pick a plot price and booking date"}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -109,7 +113,7 @@ export function PlanPreview({ values }: { values: DocValues }) {
           </label>
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      {!fixed && <div className="flex flex-wrap gap-1.5">
         {(sizes?.prices ?? []).map((s) => (
           <button key={s.name} type="button" onClick={() => setPrice(s.price)}
             className={cn("rounded-full border px-2.5 py-1 text-[11px] font-medium transition", price === s.price ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
@@ -118,7 +122,7 @@ export function PlanPreview({ values }: { values: DocValues }) {
         ))}
         <input type="range" min={1_000_000} max={50_000_000} step={100_000} value={Math.min(price, 50_000_000)} onChange={(e) => setPrice(Number(e.target.value))}
           className="ml-auto w-48 accent-[hsl(var(--primary))]" aria-label="Sample price" />
-      </div>
+      </div>}
 
       {error ? <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600">{(error as Error).message}</p> : !rows.length ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Fill in the plan's percentages to see its schedule.</p>
@@ -225,4 +229,17 @@ function Tile({ icon: Icon, label, value, sub, color }: { icon: typeof Coins; la
       <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
     </div>
   );
+}
+
+
+/** Booking → Insights: the booking's payment plan laid out for its own net price and booking date. */
+export function BookingPlanPreview({ plan, price, start }: { plan?: string; price?: number; start?: string }) {
+  const { data } = useQuery({
+    queryKey: ["re-plan-doc", plan], enabled: Boolean(plan), staleTime: 300_000,
+    queryFn: () => get<DocValues>("frappe.client.get", { doctype: "RE Payment Plan", name: plan! }),
+  });
+  if (!plan) return null;
+  if (!data) return <div className="h-72 animate-pulse rounded-2xl border bg-card" />;
+  const { name: _n, owner: _o, creation: _c, modified: _m, modified_by: _mb, docstatus: _d, idx: _i, ...values } = data as Record<string, unknown>;
+  return <PlanPreview values={values as DocValues} initialPrice={price} initialStart={start?.slice(0, 10)} title={`Payment plan — ${plan}`} subtitle="This booking's schedule for its net price and booking date — change them to compare" fixed />;
 }

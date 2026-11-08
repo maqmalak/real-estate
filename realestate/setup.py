@@ -132,6 +132,9 @@ def after_install():
 
 def after_migrate():
 	setup()
+	from realestate import land_revisions
+
+	land_revisions.backfill()  # revision 1 for land deals that have no history yet
 
 
 def setup():

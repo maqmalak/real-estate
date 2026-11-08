@@ -480,7 +480,7 @@ function CardGrid({ config, rows, loading, controls, searchable, link, toggle, e
   const Icon = config.icon;
   const cols = config.columns as ColumnDef<Doc>[];
   const statusCol = cols.find((c) => c.key === config.statusField);
-  const [title, ...rest] = cols.filter((c) => c !== statusCol);
+  const [title, ...rest] = cols.filter((c) => c !== statusCol && !c.cardHidden);
   const fields = rest.slice(0, 4);
   const pages = Math.max(1, Math.ceil(controls.total / controls.pageSize));
   const first = controls.total ? controls.page * controls.pageSize + 1 : 0;
@@ -523,6 +523,7 @@ function CardGrid({ config, rows, loading, controls, searchable, link, toggle, e
                     <Icon className="h-5 w-5" />
                   </span>
                   <div className="min-w-0 flex-1 text-sm font-semibold leading-snug [&_*]:truncate">{title ? cellText(title, r) : String(r.name)}</div>
+                  {config.rowBadge?.(r)}
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
                 </div>
                 {statusCol && st && <div className="mt-3">{cellText(statusCol, r)}</div>}

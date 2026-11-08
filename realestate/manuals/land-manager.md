@@ -37,3 +37,20 @@ Tick the nine checks as the papers come in (attach each one). The agreement stag
 
 ## Registry
 Mark each owner **Registry Done** / **Mutation Done**. When all are done the deal is **Completed** and the khasra **Acquired**. Accounts then capitalise the land cost.
+
+## Land title — plots and blocks on your land
+- Every **plot** and **block** shows its **Land title**: title status, mauza, khasra and killa numbers and its share of the land cost.
+- **Khasras under it** fills itself from the map outline. Use **Add Row** to pick a khasra by hand, and narrow the killas to the ones the plot covers — both stay as entered.
+- Title status is **Clear** when every khasra is acquired, **In Acquisition** while buying, **Disputed** under an open court case, or **Not on acquired land**.
+- On the khasra and the deal, **Blocks on this land** and **Plots on this land** show what was laid out on it.
+- Before selling, run **Land Title Register** and tick **Title not clear only**. In **RE Settings** → Land, booking a plot whose land is not clear can Warn, Block or be Off.
+
+## Owner lines and linked records
+- Owner lines show the owner (pick by name), khasra, area, the **block** and **plots** on that khasra, the **purchase invoice** and the balance.
+- Every linked field has an open arrow: the purchase invoice, khasra or owner opens with **Back to Land Deal** at the top. Save your changes first, or Ctrl-click to open a new tab.
+
+## Revisions and comparison
+- Once a deal is approved, owners, areas and rates change only through an **amendment**. When land moves between co-owners, update the khasra's fard shares first.
+- Every saved change to the terms is a numbered **revision**. Type the reason in **Revisions** → *Reason for this change* before you save.
+- **Compare versions** shows any two revisions (or a revision and now): old values red, new values green, owners added green and removed red. **View deal at R#** shows the deal as it stood.
+- Revised deals carry a purple **Revised · R#** badge; **Revised deals** lists only those.

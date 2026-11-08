@@ -480,3 +480,32 @@ def owner_statement(land_owner: str) -> dict:
 		l.khasra = frappe.db.get_value("RE Land Parcel", l.parcel, "khasra_nos") if l.parcel else ""
 	return {"ledger": [r for r in rows if r.get("voucher_no") or r.get("bold")], "lines": lines,
 			"closing": rows[-1].get("balance") if rows else 0}
+
+
+def land_title_register(filters):
+	"""Every plot with the khasra(s) it stands on — mauza, square, killa, khasra, the deal, area and land cost — and its
+	title status (realestate.land_link). One row per plot and khasra."""
+	f = filters or {}
+	cond = ["ifnull(p.merged_into, '') = ''"]
+	args = {}
+	if f.get("block"):
+		cond.append("p.block = %(block)s")
+		args["block"] = f["block"]
+	if f.get("not_clear_only"):
+		cond.append("ifnull(p.title_status, '') != 'Clear'")
+	rows = frappe.db.sql(f"""select p.block, p.name plot, p.status plot_status, p.title_status, fp.mauza, fp.square_no, fp.killa_nos,
+			fp.khasra_nos, fp.parcel, fp.stage, fp.deal, fp.area_sqft, fp.share_pct, fp.land_cost, fp.source
+		from `tabRE Plot` p left join `tabRE Land Footprint` fp on fp.parent = p.name and fp.parenttype = 'RE Plot'
+		where {" and ".join(cond)} order by p.block, p.plot_no, fp.idx""", args, as_dict=True)
+	columns = [_col("block", "Block", "Link", 90, options="RE Block"), _col("plot", "Plot", "Link", 90, options="RE Plot"),
+			   _col("plot_status", "Plot status", "Data", 95), _col("title_status", "Title", "Data", 120), _col("mauza", "Mauza", "Data", 140),
+			   _col("square_no", "Square", "Data", 70), _col("killa_nos", "Killa", "Data", 90), _col("khasra_nos", "Khasra", "Data", 90),
+			   _col("stage", "Khasra stage", "Data", 130), _col("deal", "Deal", "Link", 90, options="RE Land Deal"),
+			   _col("area_sqft", "Area on khasra (sqft)", "Float", 110), _col("share_pct", "Share %", "Percent", 75),
+			   _col("land_cost", "Land cost", "Currency", 120), _col("source", "From", "Data", 70)]
+	plots = {r.plot: r.title_status for r in rows}
+	summary = [{"label": _("Plots"), "value": len(plots), "datatype": "Int"},
+			   {"label": _("Title clear"), "value": sum(1 for v in plots.values() if v == "Clear"), "datatype": "Int", "indicator": "Green"},
+			   {"label": _("Not clear"), "value": sum(1 for v in plots.values() if v != "Clear"), "datatype": "Int", "indicator": "Red"},
+			   {"label": _("Land cost under plots"), "value": sum(flt(r.land_cost) for r in rows), "datatype": "Currency"}]
+	return columns, rows, None, None, summary

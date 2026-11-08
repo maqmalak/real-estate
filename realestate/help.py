@@ -33,6 +33,12 @@ GUIDES = [
 	{"slug": "video-land-reports", "stage": "Land acquisition", "title": "Land reports and the iqrar nama", "kind": "Video",
 	 "summary": "Land Purchase Status in the client's layout, the owners' trial balance against the ledger, and the agreement to sell in Urdu.",
 	 "pdf": None, "video": "18-land-reports.webm", "roles": LAND, "manuals": ["land-manager", "accounts"]},
+	{"slug": "video-land-title", "stage": "Land acquisition", "title": "Land title — khasra & killa under every plot", "kind": "Video",
+	 "summary": "The mauza, square, killa and khasra under each plot and block (from the map or picked by hand), title status, the khasra's blocks and plots, the Land Title Register and the booking guard.",
+	 "pdf": "help/land.pdf", "video": "19-land-title.webm", "roles": LAND + ["Sales Manager", "Projects Manager"], "manuals": ["land-manager", "projects"]},
+	{"slug": "video-deal-revisions", "stage": "Land acquisition", "title": "Deal revisions & comparison", "kind": "Video",
+	 "summary": "Owner lines with block, plots and purchase invoice, opening linked records, amendments, a change saved with a reason as a new revision, and the red / green comparison of any two versions.",
+	 "pdf": "help/land.pdf", "video": "20-deal-revisions.webm", "roles": LAND, "manuals": ["land-manager", "accounts"]},
 	{"slug": "sales", "stage": "Sales & collections", "title": "Sales & booking", "kind": "Guide",
 	 "summary": "Your day, leads and the deal pipeline, site visits, choosing and booking a plot, the schedule and the allotment letter in English or Urdu.",
 	 "pdf": "help/sales.pdf", "video": "03-booking.webm", "roles": SALES, "manuals": ["sales"]},
@@ -67,7 +73,7 @@ GUIDES = [
 	{"slug": "documents-reports", "stage": "Documents, reports & portal", "title": "Documents & reports", "kind": "Guide",
 	 "summary": "Twenty-one documents in English or Urdu as numbered versions, the vault, the dashboard and the report centre.",
 	 "pdf": "help/documents-reports.pdf", "video": "14-documents-reports.webm", "roles": ["all"], "manuals": ["getting-started"]},
-	{"slug": "generated-documents", "stage": "Documents, reports & portal", "title": "Printed documents (specimens)", "kind": "Guide",
+	{"slug": "generated-documents", "stage": "Specification & documents", "title": "Printed documents (specimens)", "kind": "Document",
 	 "summary": "Every generated document in English and Urdu: booking forms, letters, receipts, statements and the five land documents.",
 	 "pdf": "help/generated-documents.pdf", "video": None, "roles": ["all"], "manuals": []},
 	{"slug": "portal", "stage": "Documents, reports & portal", "title": "Owner portal", "kind": "Guide",
@@ -84,6 +90,19 @@ def _video_index() -> dict:
 		return {}
 
 
+GUIDES += [
+	{"slug": "fsd-document", "stage": "Specification & documents", "title": "Functional specification (FSD)", "kind": "Document",
+	 "summary": "The full functional specification: modules, processes, data flow, screens, reports, roles and acceptance criteria, with screenshots.",
+	 "pdf": "downloads/docs/fsd-document.pdf", "video": None, "roles": ["System Manager", "Sales Manager", "Accounts Manager", "Land Manager", "Projects Manager"], "manuals": ["admin"]},
+	{"slug": "fsd-slides", "stage": "Specification & documents", "title": "FSD presentation (slides PDF)", "kind": "Document",
+	 "summary": "The specification as a slide deck for walkthroughs and sign-off meetings.",
+	 "pdf": "downloads/docs/fsd-slides.pdf", "video": None, "roles": ["System Manager", "Sales Manager", "Accounts Manager", "Land Manager", "Projects Manager"], "manuals": ["admin"]},
+	{"slug": "fsd-deck", "stage": "Specification & documents", "title": "FSD presentation (PowerPoint)", "kind": "Document",
+	 "summary": "The same deck as an editable PowerPoint file to present or adapt.",
+	 "pdf": None, "file": "downloads/docs/fsd-deck.pptx", "video": None, "roles": ["System Manager", "Sales Manager", "Accounts Manager", "Land Manager", "Projects Manager"], "manuals": []},
+]
+
+
 def _guides(mine: set, manual: str | None = None) -> list:
 	out, vids = [], _video_index()
 	for g in GUIDES:
@@ -93,13 +112,15 @@ def _guides(mine: set, manual: str | None = None) -> list:
 			continue
 		pdf = g["pdf"] if g["pdf"] and os.path.exists(os.path.join(PUBLIC, g["pdf"])) else None
 		video = g["video"] if g["video"] and os.path.exists(os.path.join(PUBLIC, "downloads", "videos", g["video"])) else None
-		if not pdf and not video:
+		file = g.get("file") if g.get("file") and os.path.exists(os.path.join(PUBLIC, g["file"])) else None
+		if not pdf and not video and not file:
 			continue
 		out.append({**{k: g[k] for k in ("slug", "title", "kind", "summary", "roles", "stage")}, "order": len(out) + 1,
 					"pdf_url": f"/assets/realestate/{pdf}" if pdf else None,
 					"video_url": f"/assets/realestate/downloads/videos/{video}" if video else None,
 					"poster_url": f"/assets/realestate/downloads/videos/{video[:-5]}.jpg" if video and os.path.exists(os.path.join(PUBLIC, "downloads", "videos", video[:-5] + ".jpg")) else None,
 					"seconds": (vids.get(video) or {}).get("seconds") if video else None,
+					"file_url": f"/assets/realestate/{file}" if file else None,
 					"mine": bool(set(g["roles"]) & mine)})
 	return out
 

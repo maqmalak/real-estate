@@ -17,7 +17,7 @@ from frappe import _
 from mm_core import connections as base
 
 LIMIT = base.LIMIT
-MODULES = ("Real Estate", "RE CRM", "Accounts", "Selling", "Buying", "Stock", "Projects", "Assets", "CRM", "FCRM", "WhatsApp",
+MODULES = ("Real Estate", "RE CRM", "RE Land", "Accounts", "Selling", "Buying", "Stock", "Projects", "Assets", "CRM", "FCRM", "WhatsApp",
 		   "Contacts", "Setup", "Support", "Maintenance")
 SKIP = {"Version", "Comment", "File", "Activity Log", "Access Log", "Communication", "DocShare", "Deleted Document", "Error Log",
 		"Notification Log", "Email Queue", "ToDo", "Tag Link", "Route History", "View Log", "Energy Point Log", "Document Follow",
@@ -99,6 +99,14 @@ def _auto_groups(doctype: str, name: str, have: set[str]):
 		v = doc.get(df.fieldname)
 		if v and df.options != doctype and frappe.db.exists("DocType", df.options) and df.options not in SKIP and df.fieldname != "amended_from":
 			targets.setdefault(df.options, set()).add(v)
+	# …and the Link fields in its child rows: a plot's khasras and deals (land title), a deal's owners and khasras
+	for tf in frappe.get_meta(doctype).get_table_fields():
+		for df in frappe.get_meta(tf.options).get_link_fields():
+			if df.options == doctype or df.options in SKIP or not frappe.db.exists("DocType", df.options) or not _business(df.options):
+				continue
+			for row in doc.get(tf.fieldname) or []:
+				if row.get(df.fieldname):
+					targets.setdefault(df.options, set()).add(row.get(df.fieldname))
 	for dt, names in sorted(targets.items()):
 		if dt in have or dt in by_dt:
 			continue

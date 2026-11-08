@@ -32,7 +32,7 @@ SHOT = {
 	# land
 	"land": {"path": "/re/land", "wait": 6000},
 	"land-board": {"path": "/re/land", "wait": 6000, "clip": "text=Acquisition pipeline"},
-	"land-sheet": {"path": "/re/land?parcel={parcel_acq}", "wait": 6000},
+	"land-sheet": {"path": "/re/land?parcel=RE-KH-00003", "wait": 6000, "cropFrom": 0.6, "cropTop": 22, "cropHeight": 600},
 	"land-legal": {"path": "/re/land/legal", "wait": 5000},
 	"land-payments": {"path": "/re/land/payments", "wait": 5000},
 	"parcel": {"path": "/re/d/re-land-parcel/{parcel}", "wait": 4500},
@@ -43,6 +43,15 @@ SHOT = {
 	"deal-contract": {"path": "/re/d/re-land-deal/{deal}", "tab": "Contract", "wait": 5000},
 	"deal-schedule": {"path": "/re/d/re-land-deal/{deal_pay}", "tab": "Schedule", "wait": 5000},
 	"land-payment": {"path": "/re/d/re-land-payment/{payment}", "wait": 4500},
+	"plot-title": {"path": "/re/d/re-plot/A-001", "wait": 5000, "scroll": "Khasras under it"},
+	"block-title": {"path": "/re/d/re-block/B%20Block", "wait": 5000, "scroll": "Land title"},
+	"khasra-project": {"path": "/re/d/re-land-parcel/RE-KH-00023", "wait": 5000, "scroll": "On the project map"},
+	"title-register": {"path": "/re/reports?r=Land%20Title%20Register", "wait": 6000},
+	"deal2-lines": {"path": "/re/d/re-land-deal/LD-00002", "wait": 6000, "scroll": "Configure columns"},
+	"deal2-amend": {"path": "/re/d/re-land-deal/LD-00002", "tab": "Extensions", "wait": 5000},
+	"deal2-revisions": {"path": "/re/d/re-land-deal/LD-00002", "tab": "Revisions", "wait": 6000, "scroll": "Revision history"},
+	"deal2-compare": {"path": "/re/d/re-land-deal/LD-00002", "tab": "Revisions", "wait": 6000, "scroll": "Owner lines"},
+	"deals-revised": {"path": "/re/d/re-land-deal?revised=1", "wait": 5000},
 	"adjustment": {"path": "/re/d/re-plot-adjustment/{adjustment}", "wait": 4500},
 	"case": {"path": "/re/d/re-land-case/{case}", "wait": 4500},
 	"lps": {"path": "/re/reports?r=Land%20Purchase%20Status", "wait": 6000},
@@ -115,7 +124,7 @@ GUIDES = [
 	{
 		"slug": "land", "title": "Land acquisition — khasras, sellers, deals and payments", "eyebrow": "Land acquisition guide",
 		"intro": "How land is bought before it is plotted: khasras and their co-owners per fard, due diligence, the deal sheet and agreement to sell (iqrar nama), approval and purchase invoices, seller payments, plots instead of cash, registry and the land cost.",
-		"stages": [("Khasra", "Co-owners & shares from the fard"), ("Diligence", "9 checks, 7 required"), ("Deal", "Owner lines, iqrar nama"), ("Approve & pay", "Invoices, payments, plots"), ("Registry", "Acquired, capitalised")],
+		"stages": [("Khasra", "Co-owners & shares from the fard"), ("Diligence", "9 checks, 7 required"), ("Deal", "Owner lines, iqrar nama, revisions"), ("Approve & pay", "Invoices, payments, plots"), ("Title", "Khasra & killa under plots, registry")],
 		"who": "Land Manager (khasras, deals, payments), Admin / Accounts Manager (approvals), Accounts (payments, ledger).",
 		"sections": [
 			{"title": "The land bank", "steps": [
@@ -150,6 +159,24 @@ GUIDES = [
 				"Mark each owner **Registry Done** / **Mutation Done**; the deal becomes **Completed** and the khasra **Acquired**.",
 				"**Capitalise land cost** (Admin / Accounts) moves the cost to the project's land cost; Module 2 counts it under Land & Legal.",
 			], "shots": [("adjustment", "A plot adjustment — plots, values, adjusted amount and what is still payable."), ("lps", "The Land Purchase Status report in the client's layout.")]},
+			{"title": "Land title — khasra and killa under every plot and block", "steps": [
+				"Each **plot** and **block** has a **Land title** section: title status, mauza, khasra and killa numbers and its share of the land cost.",
+				"**Khasras under it** fills itself from the map outline (Source = Map) with the area on each khasra, its stage and the deal. **Add Row** to pick a khasra by hand; narrow the killas to the ones the plot covers — both are kept.",
+				"Title status: **Clear** (every khasra acquired), **In Acquisition**, **Disputed** (an open court case) or **Not on acquired land**. A block also shows the % of land acquired.",
+				"The khasra and the deal show **Blocks on this land** and **Plots on this land**; their Connections list them.",
+				"**Land Title Register** lists every plot with mauza, square, killa, khasra, deal, area and land cost; tick **Title not clear only** before selling.",
+			], "shots": [("plot-title", "A plot's land title and the khasras under it."), ("block-title", "A block: khasras, % acquired and land cost."), ("khasra-project", "The khasra: blocks and plots laid out on it."), ("title-register", "The Land Title Register.")],
+			 "note": "RE Settings → Land: booking a plot whose land is not clear can Warn (default), Block or be Off. Everything recalculates when a khasra, deal, court case, plot or block is saved."},
+			{"title": "Owner lines and linked records", "steps": [
+				"Owner lines show each **owner** (picked by name), the **khasra**, area, the **block** and **plots** laid out on it, the **purchase invoice** and the balance.",
+				"Every linked field has an **open arrow**: the purchase invoice, khasra, owner, supplier or payment opens with **Back to Land Deal** at the top. Ctrl-click opens it in a new tab.",
+			], "shots": [("deal2-lines", "Owner lines with block, plots and purchase invoice.")]},
+			{"title": "Amendments, revisions and comparison", "steps": [
+				"Owners, areas and rates of an approved deal change only through an **amendment** (add a seller, change a share, cancel an owner); approval posts the difference as an invoice or debit note. Update the khasra's fard shares first when land moves between co-owners.",
+				"Every saved change to the terms becomes a numbered **revision** — who, when, the **reason** (type it in **Revisions → Reason for this change** before saving) and before → after. Payments and ledger refreshes are not revisions.",
+				"**Compare versions**: pick any two revisions (or a revision and now) — old values in red, new in green, added owners green, removed red. **View deal at R#** shows the deal exactly as it stood.",
+				"Revised deals carry a purple **Revised · R#** badge in the list and on cards; **Revised deals** shows only those.",
+			], "shots": [("deal2-amend", "Amendments: change share, with approval."), ("deal2-revisions", "The revision timeline with reasons and changes."), ("deal2-compare", "Compare R1 with now: changes in red and green."), ("deals-revised", "Revised deals in the list.")]},
 		],
 	},
 	{

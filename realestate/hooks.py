@@ -44,6 +44,9 @@ doc_events = {
 	},
 	"Customer": {"validate": "realestate.identity.validate_customer"},
 	"CRM Lead": {"validate": "realestate.identity.validate_lead"},
+	# land acquisition <-> project: khasras under each plot / block (realestate.land_link)
+	**{dt: {"on_update": "realestate.land_link.refresh_doc"} for dt in ("RE Land Parcel", "RE Land Deal", "RE Land Case", "RE Block")},
+	"RE Plot": {"on_update": "realestate.land_link.refresh_doc", "after_delete": "realestate.land_link.refresh_summaries"},
 	**{dt: {"on_trash": "realestate.audit.keep_financial_records"} for dt in (
 		"Sales Invoice", "Payment Entry", "Journal Entry", "Purchase Invoice", "Purchase Receipt", "Purchase Order", "Stock Entry",
 		"Dunning", "Asset", "RE Booking", "RE Payment", "RE Plot Transfer", "RE Booking Cancellation", "RE Plot Merge",
@@ -51,6 +54,16 @@ doc_events = {
 	# keeps the audit guard above; cancelling a commission's Payment Entry makes the commission payable again
 	"Payment Entry": {"on_trash": "realestate.audit.keep_financial_records", "on_cancel": "realestate.commissions.on_payment_entry_cancel"},
 }
+
+# plot merge: the merged-away plots leave the khasra / deal plot lists (kept with the audit guard above)
+doc_events["RE Plot Merge"] = {**doc_events.get("RE Plot Merge", {}), "on_submit": "realestate.land_link.refresh_summaries",
+							   "on_cancel": "realestate.land_link.refresh_summaries"}
+doc_events["RE Block"] = {**doc_events.get("RE Block", {}), "after_delete": "realestate.land_link.refresh_summaries"}
+# land deal: every saved change to its terms becomes a numbered revision (realestate.land_revisions)
+doc_events["RE Land Deal"] = {**doc_events.get("RE Land Deal", {}),
+							  "on_update": ["realestate.land_link.refresh_doc", "realestate.land_revisions.record"]}
+# booking: also warn (or block) when the plot's land is not clear — merged so the audit guard above stays
+doc_events["RE Booking"] = {**doc_events.get("RE Booking", {}), "validate": "realestate.land_link.booking_title_check"}
 
 scheduler_events = {
 	"cron": {
@@ -65,6 +78,7 @@ scheduler_events = {
 		"realestate.maintenance.generate_planned_tasks",
 		"realestate.maintenance.mark_overdue",
 		"realestate.land_api.daily_reminders",  # land: seller dues, registry / possession dates, court hearings
+		"realestate.land_link.daily",  # khasras under every plot / block, title status (safety net for the save hooks)
 		"realestate.demo.daily.scheduled",  # demo only: a live day of activity (no-op unless mock mode + demo project)
 	],
 }
