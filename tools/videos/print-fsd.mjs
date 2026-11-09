@@ -9,6 +9,7 @@ const fig = (f, alt) => `<figure class="pfig"><img src="fsd-assets/${f}" alt="${
 const dfds = [
   fig("dfd-level-0.png", "DFD Level 0"),
   ["dfd-1a-sell.png", "dfd-1a-collect.png", "dfd-1a-postsale.png", "dfd-1b-society.png", "dfd-1c-setup-docs.png"].map((f) => fig(f, "DFD Level 1 part")).join(""),
+  fig("dfd-level-2.png", "DFD — land acquisition (0.0) in detail"),
 ];
 let i = 0;
 html = html.replace(/<div class="dfd"><pre class="mermaid">[\s\S]*?<\/pre><\/div>/g, () => dfds[i++] ?? "");
@@ -29,7 +30,7 @@ await page.evaluate(() => document.fonts.ready);
 await page.pdf({
   path: DOCS + "fsd/Zarmeen-Gardens-FSD-document.pdf", format: "A4", printBackground: true,
   margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" }, displayHeaderFooter: true,
-  headerTemplate: `<div style="font:8px Arial;color:#51625f;width:100%;padding:0 14mm">Zarmeen Gardens · Functional Specification v1.0</div>`,
+  headerTemplate: `<div style="font:8px Arial;color:#51625f;width:100%;padding:0 14mm">Zarmeen Gardens · Functional Specification v1.1</div>`,
   footerTemplate: `<div style="font:8px Arial;color:#51625f;width:100%;padding:0 14mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`,
 });
 await browser.close();

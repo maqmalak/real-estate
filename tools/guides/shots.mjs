@@ -1,5 +1,5 @@
 // node shots.mjs shots.json outdir — light-theme screenshots of the React app for the guide books.
-// shots.json: [{ id, path, wait?, click?, tab?, scroll?, clip?, open? }] — {placeholders} in paths are demo records.
+// shots.json: [{ id, path, wait?, click?, tab?, scroll?, clip?, open?, width?, height?, dpr? }] — {placeholders} in paths are demo records.
 import { chromium } from "../videos/node_modules/playwright/index.mjs";
 import { readFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -40,8 +40,16 @@ const vars = {
 };
 const fill = (s) => s.replace(/\{(\w+)\}/g, (_m, k) => encodeURIComponent(vars[k] ?? ""));
 
-const page = await ctx.newPage();
+const mainPage = await ctx.newPage();
 for (const s of shots) {
+  // optional per-shot window size / pixel density (small panels need more pixels to stay sharp when enlarged in the PDF)
+  let page = mainPage, extra = null;
+  if (s.width || s.dpr) {
+    extra = await browser.newContext({ viewport: { width: s.width ?? 1440, height: s.height ?? 900 }, deviceScaleFactor: s.dpr ?? 1.5, colorScheme: "light", locale: "en-GB",
+      storageState: await ctx.storageState() });
+    await extra.addInitScript(() => { try { localStorage.setItem("micromax-theme", "light"); localStorage.setItem("theme", "light"); } catch { /* ignore */ } });
+    page = await extra.newPage();
+  }
   try {
     await page.goto(BASE + fill(s.path), { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
@@ -64,7 +72,7 @@ for (const s of shots) {
     console.log("✓", s.id);
   } catch (e) {
     console.log("✗", s.id, String(e).slice(0, 120));
-  }
+  }  if (extra) await extra.close();
 }
 await browser.close();
 console.log(JSON.stringify(vars));

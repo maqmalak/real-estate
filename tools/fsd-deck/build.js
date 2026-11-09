@@ -26,7 +26,7 @@ const HEX = THEME.colors;
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
 pres.title = "Zarmeen Gardens — Functional Specification";
-pres.subject = "Real Estate & Society ERP — FSD v1.0";
+pres.subject = "Real Estate & Society ERP — FSD v1.1";
 pres.author = "Real Estate app (realestate)";
 pres.company = "Zarmeen Gardens Housing Scheme";
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
@@ -35,7 +35,7 @@ const W = 13.333, H = 7.5, MX = 0.6;
 
 // ---------- layouts ----------
 const footer = (dark) => [
-  { text: { text: "Zarmeen Gardens · Functional Specification v1.0", options: { x: MX, y: H - 0.42, w: 7, h: 0.3, fontSize: 9, color: dark ? C.accent2 : C.accent4, margin: 0 } } },
+  { text: { text: "Zarmeen Gardens · Functional Specification v1.1", options: { x: MX, y: H - 0.42, w: 7, h: 0.3, fontSize: 9, color: dark ? C.accent2 : C.accent4, margin: 0 } } },
 ];
 pres.defineSlideMaster({
   title: "RE Title", background: { color: C.text2 },
@@ -117,22 +117,22 @@ const table = (s, rows, o) => {
 sec("Overview");
 {
   const s = pres.addSlide({ masterName: "RE Title", sectionTitle });
-  s.addText("FUNCTIONAL SPECIFICATION · v1.0 · 20 OCTOBER 2026", { placeholder: "eyebrow" });
+  s.addText("FUNCTIONAL SPECIFICATION · v1.1 · 9 NOVEMBER 2026", { placeholder: "eyebrow" });
   s.addText("Zarmeen Gardens Real Estate & Society ERP", { placeholder: "title" });
-  s.addText("How the system sells plots, collects installments, runs post-sale operations, bills and maintains the society, controls development cost and reports — on Frappe / ERPNext v16.", { placeholder: "body" });
-  s.addNotes("Title. The FSD describes the Real Estate app (realestate) as built: all phases complete, acceptance 10 of 10.");
+  s.addText("How the system buys the land, sells plots, collects installments, runs post-sale operations, bills and maintains the society, controls development cost and reports — on Frappe / ERPNext v16.", { placeholder: "body" });
+  s.addNotes("Title. Version 1.1 adds Module 0, land acquisition: khasras, sellers, deals, payments, plots in lieu, registry and land title. 15 of 17 automated acceptance checks pass; the two failures are one demo deal.");
 }
 {
   const s = content("At a glance", "One scheme, one ledger, every operation end to end",
     "Demo scheme figures. Every money movement posts to standard ERPNext documents, so the general ledger is the single source of truth.");
-  const stats = [["400", "Kanal boundary"], ["4", "Blocks"], ["352", "Plots on the map"], ["130", "Bookings"], ["16", "Document types, EN / اردو"], ["21", "Reports with charts"]];
+  const stats = [["35", "Khasras, 19 acquired"], ["20", "Land deals, 74 sellers"], ["437", "Kanal boundary"], ["352", "Plots on the map"], ["143", "Bookings"], ["21", "Document types, EN / اردو"]];
   stats.forEach(([n, l], i) => {
     const x = MX + (i % 3) * 2.45, y = 1.75 + Math.floor(i / 3) * 2.05;
     card(s, x, y, 2.25, 1.8, { name: `stat ${l}` });
     txt(s, n, { x: x + 0.22, y: y + 0.22, w: 1.9, h: 0.85, fontSize: 44, bold: true, color: C.accent1, fontFace: "Cambria" });
     txt(s, l, { x: x + 0.22, y: y + 1.12, w: 1.9, h: 0.5, fontSize: 13, color: C.accent4 });
   });
-  s.addChart(pres.charts.DOUGHNUT, [{ name: "Plots", labels: ["Available", "Booked", "Sold", "Possession", "Hold / blocked"], values: [218, 96, 29, 2, 7] }], {
+  s.addChart(pres.charts.DOUGHNUT, [{ name: "Plots", labels: ["Available", "Booked", "Sold", "Possession", "Hold / blocked"], values: [209, 100, 34, 2, 7] }], {
     x: 8.2, y: 1.55, w: 4.55, h: 4.6, holeSize: 58,
     chartColors: ["99F6E4", HEX.accent1, HEX.dk2, HEX.accent3, HEX.accent4],
     showTitle: true, title: "Plot inventory today", titleFontSize: 13, titleColor: HEX.dk1, titleFontFace: "+mj-lt",
@@ -148,97 +148,88 @@ sec("Overview");
     txt(s, head, { x: x + 0.3, y: 1.85, w: 5.3, h: 0.4, fontSize: 16, bold: true, color: colr, fontFace: "Cambria" });
     s.addText(bullets(items), { x: x + 0.3, y: 2.35, w: 5.35, h: 4.15, fontSize: 13, color: C.text1, valign: "top", margin: 0, isTextBox: true });
   };
-  col(MX, "In scope", ["Land and map: boundary, blocks, plots, infrastructure, KML / GeoJSON import", "CRM and WhatsApp; booking and payment plans", "Installments, receipts and recovery", "Transfers, cancellations, re-allotments, merges, surcharge waivers", "Agent and dealer commissions", "Society billing, maintenance and complaints", "Development cost, procurement, stock, assets with depreciation", "Documents in English and Urdu; reports, dashboards, owner portal"], C.background2, C.accent1);
-  col(MX + 6.23, "Out of scope (this release)", ["Online card payments for owners", "Construction (building) management after possession", "Live WhatsApp Business account — runs in mock mode until credentials are supplied", "Google Maps — supported, needs an API key"], "FFF7ED", C.accent3);
+  col(MX, "In scope", ["Land acquisition: khasras, sellers, deals, payments, plots in lieu, title", "Project map: boundary, blocks, plots, infrastructure, KML / GeoJSON", "CRM and WhatsApp; booking and payment plans", "Installments, receipts and recovery", "Transfers, cancellations, re-allotments, merges, waivers", "Agent and dealer commissions", "Society billing, maintenance and complaints", "Development cost, procurement, stock, assets with depreciation", "Documents in English and Urdu; reports, dashboards, owner portal"], C.background2, C.accent1);
+  col(MX + 6.23, "Out of scope (this release)", ["Online card payments for owners", "Direct links to the revenue department and FBR — papers uploaded, taxes entered by hand", "Construction (building) management after possession", "Live WhatsApp Business account — runs in mock mode until credentials are supplied", "Google Maps — supported, needs an API key"], "FFF7ED", C.accent3);
 }
 {
-  const s = content("Users and roles", "Eight roles, each scoped on the server",
-    "Agents are scoped to their own records by server-side query conditions, not just by the screens.");
+  const s = content("Users and roles", "Nine roles, each scoped on the server",
+    "Agents are scoped to their own records by server-side query conditions, not just by the screens. Land approvals never go to the person who asked.");
   const roles = [
-    ["Admin", "Setup, settings, users, imports, acceptance checks", "Everything"],
+    ["Admin", "Setup, settings, imports, acceptance; approves land deals and plot adjustments", "Everything"],
+    ["Land Manager", "Khasras, due diligence, land deals, seller payments, registry, court cases", "All land records and reports"],
     ["Sales Manager", "Bookings, discount and post-sale approvals, portal invites", "All sales, CRM, collections"],
     ["Sales Agent", "Leads, deals, visits, bookings, receipts, chats; raises requests", "Only their own records"],
-    ["Accounts", "Receipts, invoices, refunds, commission and supplier payments", "All financial documents"],
+    ["Accounts", "Receipts, refunds, payouts, supplier and seller payments; land approvals", "All financial documents"],
     ["Recovery Officer", "Recovery calls, promises, dunning, waiver requests", "Overdue bookings, defaulters"],
     ["Society Manager", "Bills, bulk collection, charge heads, plans, merges", "Society, maintenance, map"],
     ["Projects", "Development projects, budgets, material requests, tasks", "Development, maintenance"],
     ["Plot owner", "Plots, schedule, bills, receipts, documents, complaints", "Only their own, via the portal"],
   ];
   roles.forEach(([r, d, v], i) => {
-    const x = MX + (i % 4) * 3.07, y = 1.65 + Math.floor(i / 4) * 2.55;
-    card(s, x, y, 2.87, 2.35, { name: `role ${r}` });
-    bubble(s, x + 0.22, y + 0.22, 0.5, String(i + 1), { size: 12 });
-    txt(s, r, { x: x + 0.85, y: y + 0.27, w: 1.9, h: 0.42, fontSize: 15, bold: true, fontFace: "Cambria", valign: "middle" });
-    txt(s, d, { x: x + 0.22, y: y + 0.85, w: 2.45, h: 0.95, fontSize: 11.5 });
-    txt(s, "Sees: " + v, { x: x + 0.22, y: y + 1.8, w: 2.45, h: 0.4, fontSize: 10.5, italic: true, color: C.accent1 });
+    const x = MX + (i % 3) * 4.1, y = 1.6 + Math.floor(i / 3) * 1.75;
+    card(s, x, y, 3.93, 1.6, { name: `role ${r}` });
+    bubble(s, x + 0.2, y + 0.2, 0.48, String(i + 1), { size: 12, fill: r === "Land Manager" ? C.accent3 : C.accent1, line: r === "Land Manager" ? C.accent3 : C.accent1 });
+    txt(s, r, { x: x + 0.82, y: y + 0.22, w: 2.95, h: 0.44, fontSize: 15, bold: true, fontFace: "Cambria", valign: "middle" });
+    txt(s, d, { x: x + 0.22, y: y + 0.75, w: 3.5, h: 0.5, fontSize: 11.5 });
+    txt(s, "Sees: " + v, { x: x + 0.22, y: y + 1.24, w: 3.5, h: 0.28, fontSize: 10.5, italic: true, color: C.accent1 });
   });
 }
 
 // ================= Data flow =================
 sec("Data flow");
-divider("DFD", "Data flow diagrams", "Level 0 shows the system against the outside world. Level 1 breaks it into ten processes and ten shared data stores (D1–D10).");
-{
-  const s = content("DFD Level 0 · Context", "The system as one process and the parties around it",
-    "Circle = the system (process 0). Rectangles = external entities. Arrows = data flows labelled with what moves.");
-  s.addImage({ ...fitImage(img("dfd-level-0.png"), { x: MX, y: 1.5, w: 8.2, h: 5.35 }), altText: "DFD Level 0 context diagram" });
-  card(s, 9.2, 1.6, 3.53, 5.1);
-  txt(s, "How to read it", { x: 9.45, y: 1.8, w: 3.1, h: 0.4, fontSize: 15, bold: true, color: C.accent1, fontFace: "Cambria" });
-  s.addText(bullets(["Circle — the whole system, process 0", "Rectangle — an external entity: buyer, owner, agent, bank, supplier, contractor, regulator, WhatsApp", "Arrow — a data flow, labelled with what moves", "All stores live in the ERPNext database"], { gap: 8 }), { x: 9.45, y: 2.3, w: 3.1, h: 4.2, fontSize: 12.5, color: C.text1, valign: "top", margin: 0, isTextBox: true });
-}
-{
-  const s = content("DFD Level 1 · Processes", "Ten processes share ten data stores",
-    "Each process maps to a group of screens in the staff app and to standard ERPNext postings.");
-  const P = [["1.0", "Project & land setup", "D1 D10"], ["2.0", "CRM & site visits", "D2"], ["3.0", "Booking & schedule", "D1 D3 D5"], ["4.0", "Collections & recovery", "D4 D5"], ["5.0", "Post-sale operations", "D1 D3 D5"],
-    ["6.0", "Commissions", "D5"], ["7.0", "Society billing & maintenance", "D5 D6 D7"], ["8.0", "Development, stock & assets", "D5 D8"], ["9.0", "Documents & messaging", "D9"], ["10.0", "Reports & dashboards", "all"]];
-  P.forEach(([n, t, d], i) => {
-    const x = MX + (i % 5) * 2.45, y = 1.7 + Math.floor(i / 5) * 2.55;
-    bubble(s, x + 0.55, y, 1.1, n, { size: 16, fill: i % 2 ? C.text2 : C.accent1, line: i % 2 ? C.text2 : C.accent1 });
-    txt(s, t, { x, y: y + 1.2, w: 2.2, h: 0.62, fontSize: 13, bold: true, align: "center" });
-    txt(s, d, { x, y: y + 1.82, w: 2.2, h: 0.3, fontSize: 11, align: "center", color: C.accent1 });
-  });
-}
-const dfd = (file, eyebrow, title, note, side) => {
-  const s = content(eyebrow, title, note);
-  if (side) {
-    s.addImage({ ...fitImage(img(file), { x: MX, y: 1.55, w: 9.0, h: 5.3 }), altText: title });
-    card(s, 9.85, 1.6, 2.88, 5.1);
-    s.addText(bullets(side, { gap: 8 }), { x: 10.05, y: 1.85, w: 2.5, h: 4.7, fontSize: 12, color: C.text1, valign: "top", margin: 0, isTextBox: true });
-  } else {
-    s.addImage({ ...fitImage(img(file), { x: MX, y: 1.6, w: W - 2 * MX, h: 4.0 }), altText: title });
-  }
+divider("DFD", "Data flow diagrams", "Diagrams from the Process flow & DFD book: the whole ERP at level 0 and level 1, the process flows, and a level 0 / level 1 pair for land, sales, collections, post-sale, society and development.");
+// diagrams: docs/fsd-assets/book-dfd (rendered from docs/guides/_dfd.html by tools/videos/render-book-dfd.mjs)
+const BOOK = JSON.parse(fs.readFileSync(img("book-dfd/index.json"), "utf8"));
+const bookSlide = (file, eyebrow, title) => {
+  const b = BOOK.find((x) => x.file === file);
+  const s = content(eyebrow, title, `${b.title}. ${b.cap}`);
+  s.addImage({ ...fitImage(img(`book-dfd/${file}`), { x: MX, y: 1.45, w: W - 2 * MX, h: 5.05 }), altText: b.title });
+  txt(s, b.cap, { x: MX, y: 6.53, w: W - 2 * MX, h: 0.35, fontSize: 11, color: C.accent4, align: "center" });
   return s;
 };
-dfd("dfd-1a-sell.png", "DFD Level 1 · Selling", "From enquiry to booked plot (2.0, 3.0)",
-  "A won deal becomes a customer; the booking draws plot, price and payment plan, books the plot and posts a Sales Invoice.");
+bookSlide("01.png", "DFD level 0 · Context", "The whole ERP and everyone around it");
+bookSlide("02.png", "DFD level 1 · Whole ERP", "Ten processes, land in to reports out");
 {
-  const s = dfd("dfd-1a-collect.png", "DFD Level 1 · After the sale", "Collections, recovery and commissions (4.0, 6.0)",
-    "Receipts allocate oldest due first; post-sale changes need approval and post credit notes, fees or refunds; commissions pay out after 25% collected.");
-  const pts = [["4.0", "Receipts allocate oldest due first; surcharges and dunning post to the ledger"], ["4.0", "Reminders 3 days before due; overdue notices every 7 days"], ["6.0", "Commission becomes payable at 25% paid; payout by Payment Entry and voucher"]];
-  pts.forEach(([n, t], i) => { const x = MX + i * 4.1; bubble(s, x, 5.85, 0.6, n, { size: 11 }); txt(s, t, { x: x + 0.75, y: 5.85, w: 3.2, h: 0.65, fontSize: 12, valign: "middle" }); });
+  const s = content("DFD Level 1 · Processes", "Eleven processes share eleven data stores",
+    "FSD numbering, used by the functional requirements: land acquisition is 0.0 and the stores are D0–D10. The Process flow & DFD book diagrams number land 1.0 and group the stores as D1–D5 per diagram.");
+  const P = [["0.0", "Land acquisition", "D0 D1 D5"], ["1.0", "Project & map", "D1 D10"], ["2.0", "CRM & site visits", "D2"], ["3.0", "Booking & schedule", "D1 D3 D5"], ["4.0", "Collections & recovery", "D4 D5"], ["5.0", "Post-sale operations", "D1 D3 D5"],
+    ["6.0", "Commissions", "D5"], ["7.0", "Society & maintenance", "D5 D6 D7"], ["8.0", "Development & assets", "D5 D8"], ["9.0", "Documents & messaging", "D9"], ["10.0", "Reports & dashboards", "all"]];
+  const step = (W - 2 * MX) / 6;
+  P.forEach(([n, t, d], i) => {
+    const x = MX + (i % 6) * step, y = 1.7 + Math.floor(i / 6) * 2.55;
+    const land = n === "0.0";
+    bubble(s, x + (step - 1.05) / 2, y, 1.05, n, { size: 16, fill: land ? C.accent3 : i % 2 ? C.text2 : C.accent1, line: land ? C.accent3 : i % 2 ? C.text2 : C.accent1 });
+    txt(s, t, { x: x + 0.05, y: y + 1.15, w: step - 0.1, h: 0.62, fontSize: 13, bold: true, align: "center" });
+    txt(s, d, { x: x + 0.05, y: y + 1.77, w: step - 0.1, h: 0.3, fontSize: 11, align: "center", color: C.accent1 });
+  });
 }
-dfd("dfd-1a-postsale.png", "DFD Level 1 · Post-sale", "Transfers, cancellations, re-allotments, merges (5.0)",
-  "Every post-sale change waits for Sales Manager approval, then posts its accounting and its letter.",
-  ["Owner or buyer raises the request; the wizard checks dues first", "Sales Manager approves or rejects; Revise sends it back", "Approval posts fee invoices, credit notes, refunds or waivers", "Plots are released, re-allotted or merged on the map", "Transfer and cancellation letters are versioned in D9"]);
-dfd("dfd-1b-society.png", "DFD Level 1 · Society and development", "Society, maintenance and development (7.0, 8.0)",
-  "Monthly bills with arrears; complaints become tasks; development cost heads are projects with budgets, procurement and assets.",
-  ["7.0 bills every occupied plot on day 1, due in 15 days, arrears carried", "Complaints from portal, WhatsApp or staff become tasks; the owner is told when done", "8.0 runs each cost head as a Project with a Budget", "Material Request → PO → Receipt → Invoice; issues charge the head", "Assets depreciate straight line by category"]);
-dfd("dfd-1c-setup-docs.png", "DFD Level 1 · Setup, documents, reports", "Setup, documents & messaging, reports (1.0, 9.0, 10.0)",
-  "Setup feeds D1; documents and messages are versioned in D9; reports read every store.",
-  ["1.0 builds the scheme: boundary, layout, sizes, prices", "9.0 makes 16 document types as versioned PDFs, English or Urdu", "WhatsApp first, SMS / email fallback", "10.0 reads every store for dashboards, insights and 21 reports"]);
+bookSlide("03.png", "Process flow", "From khasra to collected installment");
+bookSlide("04.png", "Land · DFD level 0", "Land acquisition in context");
+bookSlide("05.png", "Land · DFD level 1", "Khasra, diligence, deal, approval, payment, registry");
+bookSlide("06.png", "Land · process flow", "Land purchase, step by step");
+bookSlide("07.png", "Sales · DFD level 0", "Sales and booking in context");
+bookSlide("08.png", "Sales · DFD level 1", "Lead, visit, deal, booking");
+bookSlide("09.png", "Collections · DFD level 0", "Collections and recovery in context");
+bookSlide("10.png", "Collections · DFD level 1", "Receipt, allocation, reminders, recovery");
+bookSlide("11.png", "Post-sale · DFD level 1", "Transfers, cancellations, merges, commissions");
+bookSlide("12.png", "Society · DFD level 0", "Society and maintenance in context");
+bookSlide("13.png", "Society · DFD level 1", "Charge heads, bills, collection, jobs");
+bookSlide("14.png", "Development · DFD level 1", "Cost heads, procurement, stock and assets");
 {
-  const s = content("Data stores", "D1–D10 are ordinary ERPNext and RE doctypes", "All stores live in the site database.");
+  const s = content("Data stores", "D0–D10 are ordinary ERPNext and RE doctypes", "All stores live in the site database.");
   table(s, [["Store", "Holds", "DocTypes"],
-    ["D1", "Land & map", "RE Project, RE Block, RE Plot (price history), RE Plot Size, RE Map Feature, RE Map Import, RE Land Use"],
+    ["D0", "Land acquisition", "RE Land Parcel, RE Land Owner, RE Land Deal (lines, schedule, revisions), RE Land Payment, RE Plot Adjustment, RE Land Case"],
+    ["D1", "Project & map", "RE Project, RE Block, RE Plot (price history), RE Plot Size, RE Map Feature, RE Map Import, RE Land Use"],
     ["D2", "CRM", "CRM Lead, CRM Deal, CRM Task, CRM Call Log, RE Site Visit"],
     ["D3", "Bookings", "RE Booking (RE Installment rows), RE Payment Plan"],
     ["D4", "Receipts", "RE Payment (RE Payment Allocation rows)"],
-    ["D5", "Ledger", "Sales Invoice, Payment Entry, Journal Entry, Dunning, GL Entry, RE Surcharge, RE Commission"],
+    ["D5", "Ledger", "Sales Invoice, Purchase Invoice, Payment Entry, Journal Entry, Dunning, GL Entry, RE Surcharge, RE Commission"],
     ["D6", "Society bills", "RE Society Bill (RE Bill Charge rows), RE Charge Head (RE Charge Rate rows)"],
     ["D7", "Maintenance", "Task, Project (maintenance), RE Maintenance Plan, ToDo"],
     ["D8", "Development", "Material Request, Purchase Order / Receipt / Invoice, Stock Entry, Asset, Depreciation Schedule, Budget, Project"],
     ["D9", "Documents & chat", "RE Generated Document, RE Vault Document, RE Conversation, WhatsApp Message, RE Reminder Log, RE Broadcast"],
     ["D10", "Settings", "RE Settings, RE Payment Plan, RE Quick Reply, approval workflows"]],
-    { y: 1.55, colW: [0.8, 1.8, 9.53], fontSize: 11.5, rowH: 0.43 });
+    { y: 1.5, colW: [0.7, 1.75, 9.68], fontSize: 10.5, rowH: 0.4 });
 }
 
 // ================= Functional requirements =================
@@ -255,8 +246,14 @@ const frSlide = (eyebrow, title, cols, note) => {
     s.addText(bullets(items, { gap: 7 }), { x: x + 0.25, y: 2.65, w: w - 0.45, h: 3.95, fontSize: 12, color: C.text1, valign: "top", margin: 0, isTextBox: true });
   });
 };
-frSlide("FR-1 to FR-3", "Land, CRM and booking", [
-  ["1.0", "Project & land", ["Boundary drawn or imported (KML / GeoJSON); land use must total 100%", "Blocks, plot sizes with base price and maintenance; plots with flags and outline", "Price revisions kept as plot price history", "Infrastructure on the map; live map by status or payment health"]],
+frSlide("FR-0.1 to FR-0.15", "Land acquisition — from khasra to acquired land", [
+  ["0.1", "Khasras & diligence", ["Khasra with mauza, khewat, khatooni, square, killa; area in Kanal-Marla-Sarsai", "Co-owners per fard; shares never exceed the area", "Pipeline board: Identified → … → Acquired", "Nine checks, seven required before the agreement stages"]],
+  ["0.2", "Deal & approval", ["Deal sheet and iqrar nama in one; an owner line per seller", "Executed only when every seller and both witnesses sign", "Approval posts a Purchase Invoice per owner", "Amendments, extensions and numbered revisions"]],
+  ["0.3", "Payments & plots", ["Seller schedules by share; payments with withholding tax", "Above Rs 5,000,000 waits for approval", "Plots instead of cash: booked to the owner, netted by Journal Entry", "Reminders 7, 3, 1 days ahead"]],
+  ["0.4", "Registry & title", ["Registry and mutation per owner; khasra Acquired", "Land cost capitalised to the project", "Acquired khasras become the boundary", "Every plot knows its khasras and title status"]],
+], "FR-0.1 to FR-0.15: Land Overview, Sellers & Payments, Due Diligence & Cases and the land record forms.");
+frSlide("FR-1 to FR-3", "Project map, CRM and booking", [
+  ["1.0", "Project & map", ["Boundary from the acquired khasras, drawn or imported; land use must total 100%", "Blocks, plot sizes with base price and maintenance; plots with flags and outline", "Price revisions kept as plot price history", "Infrastructure on the map; live map by status or payment health"]],
   ["2.0", "CRM & site visits", ["Leads from any source; an unknown WhatsApp number creates a lead", "Pipeline Opportunity → Site Visit → Negotiation → Booking creates the Customer", "Calls with outcome and promise to pay; missed calls create follow-ups", "Site visits with WhatsApp invitation and result"]],
   ["3.0", "Booking & schedule", ["Customer with CNIC and nominee, an available plot, price, discount, plan", "Discount above 5% waits for Sales Manager approval", "Submit builds the schedule, books the plot, posts a Sales Invoice with payment schedule", "Allotment letter and forms in English or Urdu"]],
 ], "FR-1.1 to FR-3.4.");
@@ -278,13 +275,13 @@ frSlide("FR-6 to FR-8", "Commissions, society and development", [
   ["8.0", "Development", ["Each cost head is a Project with a Budget", "Material Request → PO → Receipt → Invoice; Stock Entry issues to the head", "Contractor bills and NOC fees as Purchase Invoices", "Assets depreciated straight line by category"]],
 ], "FR-6.1 to FR-8.4.");
 frSlide("FR-9 and FR-10", "Documents, messaging, reports and portal", [
-  ["9.0", "Documents & messaging", ["16 document types on the letterhead with a QR verification code", "Numbered PDF versions in English or Urdu (right to left)", "Vault for approvals, NOCs, registry, insurance with expiry alerts", "Shared WhatsApp inbox, templates, quick replies, opt-out keywords, rate-limited broadcasts"]],
+  ["9.0", "Documents & messaging", ["21 document types (5 for land) on the letterhead with a QR code", "Numbered PDF versions in English or Urdu (right to left)", "Vault for approvals, NOCs, registry, insurance with expiry alerts", "Shared WhatsApp inbox, templates, quick replies, opt-out keywords, rate-limited broadcasts"]],
   ["10.0", "Reports, dashboards & portal", ["Dashboard, Today, insights and a customer 360 with payer segment", "Report centre: preview, bar / line / area / pie / donut / trend, Excel and PDF", "Owner portal in English / اردو: plots on the map, schedule, bills, receipts, documents, complaints", "Staff preview the portal as an owner, read-only"]],
 ], "FR-9.1 to FR-10.3.");
 
 // ================= Rules =================
 sec("Rules and controls");
-divider("§7", "Business rules and controls", "All money maths lives in one tested module (realestate/calc.py). Rates and fees are settings, not code — changes apply to new documents only.");
+divider("§7", "Business rules and controls", "All money maths lives in two tested modules (calc.py for sales and society, land_calc.py for land). Rates and fees are settings, not code — changes apply to new documents only.");
 {
   const s = content("Business rules", "Six calculations every document follows", "Values in brackets are current RE Settings.");
   const R = [
@@ -326,32 +323,77 @@ divider("§7", "Business rules and controls", "All money maths lives in one test
   });
 }
 {
+  const s = content("Land rules", "Three calculations every land deal follows", "realestate/land_calc.py, unit tested (test_land_calc). 272 sqft per Marla and the approval limit are RE Settings.");
+  const R = [
+    ["Area and amount", "1 Acre = 8 Kanal = 160 Marla\n1 Marla = 9 Sarsai = 272 sqft\ndue = area in unit × rate\nnet due = due + extensions\nbalance = net due − paid − plots"],
+    ["Seller schedule", "share = seller net ÷ contract net\ntoken, agreement, n installments,\nfinal at registry — all × share\nwhole rupees; Σ = seller net\n> Rs 5,000,000 needs approval"],
+    ["Land title", "< 95% acquired → Not on land\nopen court case → Disputed\nall Registry, Possession\nor Acquired → Clear\notherwise → In Acquisition"],
+  ];
+  R.forEach(([h, f], i) => {
+    const x = MX + i * 4.1;
+    card(s, x, 1.6, 3.9, 3.35, { name: `land rule ${h}` });
+    txt(s, h, { x: x + 0.25, y: 1.8, w: 3.4, h: 0.4, fontSize: 15, bold: true, color: C.accent1, fontFace: "Cambria" });
+    txt(s, f, { x: x + 0.25, y: 2.3, w: 3.45, h: 2.5, fontSize: 12, fontFace: "Courier New", color: C.text1 });
+  });
+  card(s, MX, 5.15, W - 2 * MX, 1.55, { fill: "FFF7ED", line: "FFF7ED" });
+  txt(s, "Example from the client's report", { x: MX + 0.3, y: 5.3, w: 6, h: 0.35, fontSize: 13, bold: true, color: C.accent3, fontFace: "Cambria" });
+  txt(s, "18K-10M at Rs 25,000,000 per Acre = 2.3125 Acre × 25,000,000 = Rs 57,812,500. Paying Rs 500,000 by cheque with 1% withholding tax: the seller receives Rs 495,000, Rs 5,000 goes to Withholding Tax Payable, and the balance falls by Rs 500,000.", { x: MX + 0.3, y: 5.7, w: W - 2 * MX - 0.6, h: 0.85, fontSize: 12.5 });
+}
+const statusRows = (s, M, y0, label) => {
+  M.forEach(([rec, st], i) => {
+    const y = y0 + i * 0.72;
+    txt(s, rec, { x: MX, y, w: label, h: 0.5, fontSize: 13.5, bold: true, fontFace: "Cambria", valign: "middle" });
+    const avail = W - MX - (MX + label + 0.1), stepX = avail / st.length, cw = Math.min(1.7, stepX - 0.3);
+    st.forEach((t, j) => {
+      const x = MX + label + 0.1 + j * stepX;
+      const warn = /Overdue|Cancelled|Rejected|Disputed|Not on|Against|Dropped/.test(t), done = /Paid$|Approved|Completed|Possession|Sold|Acquired|Clear|Mutation Done|In Favour/.test(t) && t !== "Partly Paid";
+      s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: y + 0.04, w: cw, h: 0.44, rectRadius: 0.22, fill: { color: warn ? "FDECEC" : done ? C.accent1 : C.background2 }, line: { color: warn ? C.accent5 : C.accent1, width: 0.75 } });
+      txt(s, t, { x, y: y + 0.04, w: cw, h: 0.44, fontSize: cw < 1.2 ? 10 : 11, align: "center", valign: "middle", bold: done, color: warn ? C.accent5 : done ? C.background1 : C.text1 });
+      if (j < st.length - 1) s.addShape(pres.shapes.LINE, { x: x + cw + 0.02, y: y + 0.26, w: stepX - cw - 0.04, h: 0, line: { color: C.accent4, width: 1, endArrowType: "triangle" } });
+    });
+  });
+};
+{
+  const s = content("Land status models", "Khasras, deals, sellers and title states", "Agreement Signed and later need the seven mandatory checks or an Admin override. Title recalculates when a khasra, deal, case, plot or block is saved.");
+  statusRows(s, [
+    ["Khasra", ["Identified", "Negotiation", "Diligence", "Token", "Agreement", "Payment", "Registry", "Possessed", "Acquired"]],
+    ["Land deal", ["Draft", "Partially Signed", "Executed", "In Payment", "Completed"]],
+    ["Approval", ["Draft", "Pending", "Approved", "Rejected", "Revise"]],
+    ["Owner line", ["Pending", "Registry Done", "Mutation Done", "Cancelled"]],
+    ["Seller row", ["Unpaid", "Due", "Overdue", "Partly Paid", "Paid"]],
+    ["Court case", ["Pending", "Under Hearing", "Stay Order", "In Favour", "Settled"]],
+    ["Plot title", ["Not on land", "In Acquisition", "Clear", "Disputed"]],
+  ], 1.6, 1.4);
+}
+{
   const s = content("Jobs and integrations", "What runs on its own, and what the system talks to", "Daily jobs are idempotent and safe to re-run.");
   txt(s, "Scheduled jobs", { x: MX, y: 1.6, w: 5.5, h: 0.4, fontSize: 15, bold: true, color: C.accent1, fontFace: "Cambria" });
   table(s, [["When", "Job"],
     ["Daily", "Refresh dues · society bills on bill day · reminders · overdue notices · vault expiry"],
     ["Daily", "Surcharges · dunnings · commission statuses"],
     ["Daily", "Planned maintenance tasks · mark overdue jobs"],
+    ["Daily", "Land reminders (payments, registry, possession, hearings) · land title refresh"],
     ["Every minute", "WhatsApp delivery status · SMS fallback"],
     ["Month end", "Asset depreciation"],
-    ["Demo only", "A live day of demo activity (re-daily-data)"]], { x: MX, y: 2.05, w: 6.0, colW: [1.35, 4.65], fontSize: 11, rowH: 0.62 });
+    ["Demo only", "A live day of demo activity (re-daily-data)"]], { x: MX, y: 2.05, w: 6.0, colW: [1.35, 4.65], fontSize: 11, rowH: 0.55 });
   txt(s, "Integrations", { x: 6.95, y: 1.6, w: 5.5, h: 0.4, fontSize: 15, bold: true, color: C.accent1, fontFace: "Cambria" });
   table(s, [["Integration", "Use", "State"],
     ["WhatsApp Cloud API", "Templates, chat, delivery, webhook", "Mock until credentials"],
     ["SMS / email", "Fallback when WhatsApp fails", "Configured"],
     ["Maps", "MapLibre satellite; Google optional", "Live; Google needs key"],
-    ["ERPNext", "Accounts, buying, stock, assets, projects, dunning", "Live"]], { x: 6.95, y: 2.05, w: 5.78, colW: [1.7, 2.35, 1.73], fontSize: 11, rowH: 0.75 });
+    ["ERPNext", "Accounts, buying (land owners as suppliers), stock, assets", "Live"],
+    ["Revenue, courts, FBR", "Fard, registry, hearings, transfer taxes", "Manual entry"]], { x: 6.95, y: 2.05, w: 5.78, colW: [1.7, 2.35, 1.73], fontSize: 11, rowH: 0.62 });
 }
 {
   const s = content("Security, audit and quality", "Controls built into the platform", "Security and non-functional requirements (FSD §12–13).");
-  const L = [["Role scoping", "Agents see only their own records — enforced by server-side query conditions"], ["Approvals", "Transfers, cancellations, re-allotments, merges, waivers and large discounts"], ["No deletion", "Submitted financial documents are cancelled and amended, never deleted"], ["Audit trail", "Version history and an activity chain on every financial and settings record"], ["Secrets", "API tokens and map keys stored encrypted in RE Settings"], ["Portal", "Owners reach only their own records; staff preview is read-only"]];
+  const L = [["Role scoping", "Agents see only their own records — enforced by server-side query conditions"], ["Approvals", "Post-sale changes and large discounts; land deals, amendments, large seller payments, plot adjustments"], ["No deletion", "Submitted financial documents are cancelled and amended, never deleted"], ["Audit trail", "Version history everywhere; every change to a land deal's terms is a numbered revision"], ["Secrets", "API tokens and map keys stored encrypted in RE Settings"], ["Portal", "Owners reach only their own records; staff preview is read-only"]];
   L.forEach(([h, d], i) => {
     const y = 1.6 + i * 0.84;
     bubble(s, MX, y, 0.58, "✓", { size: 14 });
     txt(s, h, { x: MX + 0.78, y, w: 5.6, h: 0.3, fontSize: 13.5, bold: true });
     txt(s, d, { x: MX + 0.78, y: y + 0.3, w: 5.6, h: 0.42, fontSize: 11.5, color: C.accent4 });
   });
-  const N = [["Usability", "Phone width (390 px), light and dark; portal and documents in English or Urdu"], ["Performance", "Lists and insights in about a second; previews up to 1,000 rows"], ["Reliability", "Idempotent daily jobs; missed demo days caught up (up to 14)"], ["Accuracy", "Schedules total the net price; ledger balances; 127 cross-page checks"], ["Maintainability", "Standard ERPNext accounting; money maths in one tested module"]];
+  const N = [["Usability", "Phone width (390 px), light and dark; portal and documents in English or Urdu"], ["Performance", "Lists and insights in about a second; previews up to 1,000 rows"], ["Reliability", "Idempotent daily jobs; missed demo days caught up (up to 14)"], ["Accuracy", "Schedules total the price; owner balances equal the supplier ledger; 127 page checks"], ["Maintainability", "Standard ERPNext accounting; money maths in one tested module"]];
   card(s, 7.15, 1.6, 5.58, 5.1);
   txt(s, "Non-functional requirements", { x: 7.4, y: 1.8, w: 5.1, h: 0.4, fontSize: 15, bold: true, color: C.accent1, fontFace: "Cambria" });
   N.forEach(([h, d], i) => {
@@ -361,31 +403,34 @@ divider("§7", "Business rules and controls", "All money maths lives in one test
 
 // ================= Setup =================
 sec("Setup and go-live");
-divider("§14", "Project and site setup", "Nine steps from an empty bench to a live scheme, checked by the acceptance command.");
+divider("§14", "Project and site setup", "Ten steps from an empty bench to a live scheme, checked by the acceptance command.");
 {
-  const s = content("Setup", "Nine steps to go live", "Demo commands only act when mock mode is on and the default project is flagged as the demo; they never touch real records.");
-  const S = [["Install", "ERPNext v16, Frappe CRM, WhatsApp; get-app and install-app realestate"], ["Company & accounts", "Fiscal year July–June, cost centers per block, banks, modes of payment"], ["RE Settings", "Discount limit, fees, surcharge and commission rules, billing day, WhatsApp, map"], ["Project & map", "Boundary, land use, blocks, plot sizes and prices, plots, infrastructure"], ["Sales setup", "Payment plans, agents and dealers, quick replies and templates"], ["Society setup", "Charge heads and size rates, maintenance plans and assignee"], ["Development", "Cost-head projects and budgets, site store, suppliers, asset categories"], ["Users", "Staff with roles; owner-portal invites from the customer page"], ["Go live", "Turn on the scheduler; re-acceptance until every check passes"]];
+  const s = content("Setup", "Ten steps to go live", "Demo commands only act when mock mode is on and the default project is flagged as the demo; they never touch real records.");
+  const S = [["Install", "ERPNext v16, Frappe CRM, WhatsApp; get-app and install-app realestate"], ["Company & accounts", "Fiscal year July–June, cost centers per block, banks, payment modes"], ["RE Settings", "Discount limit, fees, surcharge and commission rules, billing day, WhatsApp, map"], ["Land", "Marla size, province, payment limit, title check; owners, khasras, deals"], ["Project & map", "Boundary from acquired khasras, land use, blocks, sizes, plots"], ["Sales setup", "Payment plans, agents and dealers, quick replies and templates"], ["Society setup", "Charge heads and size rates, maintenance plans and assignee"], ["Development", "Cost-head projects and budgets, site store, suppliers, assets"], ["Users", "Staff with roles incl. Land Manager; owner-portal invites"], ["Go live", "Turn on the scheduler; re-acceptance until every check passes"]];
+  const cw = (W - 2 * MX - 4 * 0.2) / 5;
   S.forEach(([h, d], i) => {
-    const col = Math.floor(i / 3), row = i % 3;
-    const x = MX + col * 4.1, y = 1.65 + row * 1.68;
-    card(s, x, y, 3.9, 1.5, { name: `step ${i + 1}` });
-    bubble(s, x + 0.2, y + 0.22, 0.55, String(i + 1), { size: 13, fill: i === 8 ? C.accent3 : C.accent1, line: i === 8 ? C.accent3 : C.accent1 });
-    txt(s, h, { x: x + 0.9, y: y + 0.24, w: 2.85, h: 0.45, fontSize: 14, bold: true, fontFace: "Cambria", valign: "middle" });
-    txt(s, d, { x: x + 0.9, y: y + 0.72, w: 2.85, h: 0.7, fontSize: 11 });
+    const x = MX + (i % 5) * (cw + 0.2), y = 1.6 + Math.floor(i / 5) * 2.6;
+    const tone = i === 9 ? C.accent3 : h === "Land" ? C.text2 : C.accent1;
+    card(s, x, y, cw, 2.4, { name: `step ${i + 1}` });
+    bubble(s, x + 0.2, y + 0.2, 0.55, String(i + 1), { size: 13, fill: tone, line: tone });
+    txt(s, h, { x: x + 0.2, y: y + 0.88, w: cw - 0.4, h: 0.4, fontSize: 14, bold: true, fontFace: "Cambria", valign: "middle" });
+    txt(s, d, { x: x + 0.2, y: y + 1.32, w: cw - 0.4, h: 0.95, fontSize: 11 });
   });
 }
 {
-  const s = content("Acceptance criteria", "Ten automated checks pass on the demo scheme", "bench --site realestate re-acceptance runs these checks.");
-  const A = ["Land use totals 100% of the boundary (400.00 kanal)", "Every plot inside its block, blocks inside the boundary, no overlaps", "Every schedule = price − discount; invoice schedule = invoice total", "Every receipt has a matching submitted Payment Entry; ledger balances", "Map recolours live when a plot changes", "Scheduled jobs enabled and current", "Incoming WhatsApp reaches the inbox and timeline (mock)", "All documents render to PDF on the letterhead, English and Urdu", "Role scoping: agents, managers, portal owners", "Audit trail and no deletion of financial records", "Phone width, light and dark"];
-  A.forEach((t, i) => {
-    const col = i < 6 ? 0 : 1, row = i < 6 ? i : i - 6;
-    const x = MX + col * 6.15, y = 1.6 + row * 0.82;
-    card(s, x, y, 5.95, 0.68);
-    txt(s, String(i + 1).padStart(2, "0"), { x: x + 0.2, y, w: 0.5, h: 0.68, fontSize: 14, bold: true, color: C.accent1, valign: "middle", fontFace: "Cambria" });
-    txt(s, t, { x: x + 0.75, y, w: 4.05, h: 0.68, fontSize: 11.5, valign: "middle" });
-    const pass = i < 10;
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: x + 4.9, y: y + 0.17, w: 0.9, h: 0.34, rectRadius: 0.17, fill: { color: pass ? C.accent1 : C.background1 }, line: { color: pass ? C.accent1 : C.accent4, width: 0.75 } });
-    txt(s, pass ? "PASS" : "BY EYE", { x: x + 4.9, y: y + 0.17, w: 0.9, h: 0.34, fontSize: 9, bold: true, align: "center", valign: "middle", color: pass ? C.background1 : C.accent4 });
+  const s = content("Acceptance criteria", "15 of 17 automated checks pass on the demo scheme",
+    "bench --site realestate re-acceptance, 9 November 2026. Checks 17 and 18 fail on one demo deal, LD-00002, used to demonstrate amendments: its shares changed after its seller schedules were built and its land cost capitalised. Rebuilding the schedules and capitalising the Rs 785,000 difference clears both.");
+  const A = [["Land use totals 100% of the boundary (437.31 kanal)", "P"], ["Plots inside blocks, blocks inside boundary, no overlaps", "P"], ["Every schedule = price − discount; invoice matches", "P"], ["Every receipt has a matching Payment Entry", "P"], ["Map recolours live when a plot changes", "P"], ["Scheduled jobs enabled and current", "P"], ["Incoming WhatsApp reaches the inbox (mock)", "P"], ["All 21 documents render to PDF, English and Urdu", "P"], ["Role scoping and approvals", "P"],
+    ["Audit trail; no deletion of financial records", "P"], ["Phone width, light and dark", "E"], ["Land: co-owner shares match each khasra's area", "P"], ["Land: contracts total their sellers; none oversold", "P"], ["Land: deal maths matches the client's report", "P"], ["Land: owner balances equal the supplier ledger", "P"], ["Land: plot adjustments net payable and sell plot", "P"], ["Land: seller schedules match each owner's share", "F"], ["Land: capitalised cost matches Module 0", "F"]];
+  A.forEach(([t, r], i) => {
+    const col = i < 9 ? 0 : 1, row = i % 9;
+    const x = MX + col * 6.15, y = 1.55 + row * 0.56;
+    card(s, x, y, 5.95, 0.48, { fill: r === "F" ? "FDECEC" : C.background2, line: r === "F" ? "FDECEC" : C.background2 });
+    txt(s, String(i + 1).padStart(2, "0"), { x: x + 0.15, y, w: 0.45, h: 0.48, fontSize: 13, bold: true, color: r === "F" ? C.accent5 : C.accent1, valign: "middle", fontFace: "Cambria" });
+    txt(s, t, { x: x + 0.65, y, w: 4.2, h: 0.48, fontSize: 11, valign: "middle" });
+    const fill = r === "P" ? C.accent1 : r === "F" ? C.accent5 : C.background1, ln = r === "E" ? C.accent4 : fill;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: x + 4.95, y: y + 0.08, w: 0.85, h: 0.32, rectRadius: 0.16, fill: { color: fill }, line: { color: ln, width: 0.75 } });
+    txt(s, r === "P" ? "PASS" : r === "F" ? "FAIL" : "BY EYE", { x: x + 4.95, y: y + 0.08, w: 0.85, h: 0.32, fontSize: 9, bold: true, align: "center", valign: "middle", color: r === "E" ? C.accent4 : C.background1 });
   });
 }
 
@@ -408,10 +453,15 @@ const VIDEOS = [
   ["13-development", "Development & assets", "Budget vs actual, procurement, depreciation"],
   ["14-documents-reports", "Documents & reports", "English / Urdu documents, report centre"],
   ["15-portal", "Owner portal", "What a plot owner sees, English and Urdu"],
+  ["16-land-acquisition", "Land acquisition", "Land bank, pipeline, due diligence, a deal"],
+  ["17-seller-payments", "Seller payments", "Withholding tax, approval, plots instead of cash"],
+  ["18-land-reports", "Land reports & docs", "Purchase status, trial balance, iqrar nama"],
+  ["19-land-title", "Land title of plots", "Khasras under plots, title register"],
+  ["20-deal-revisions", "Deal revisions", "Change a share, revisions, compare"],
 ];
-divider("▶", "Simulator videos", "Sixteen narrated screen recordings on the demo scheme — one per operation. Click a thumbnail to play it (files in the videos folder beside this deck).");
-for (let p = 0; p < 2; p++) {
-  const s = content("Video library", p ? "Post-sale, society, development and portal" : "Setup, daily work and selling", "Each video opens with a title card and narrates every step in a caption bar. Re-record with node tools/videos/record.mjs.");
+divider("▶", "Simulator videos", "Twenty-one narrated screen recordings on the demo scheme — one per operation, five for land acquisition. Click a thumbnail to play it (files in the videos folder beside this deck).");
+for (let p = 0; p < 3; p++) {
+  const s = content("Video library", ["Setup, daily work and selling", "Post-sale, society, development and portal", "Land acquisition"][p], "Each video opens with a title card and narrates every step in a caption bar. Re-record with node tools/videos/record.mjs.");
   VIDEOS.slice(p * 8, p * 8 + 8).forEach(([file, t, d], i) => {
     const x = MX + (i % 4) * 3.07, y = 1.55 + Math.floor(i / 4) * 2.62;
     const poster = img(`posters/${file}.png`);
@@ -426,9 +476,9 @@ for (let p = 0; p < 2; p++) {
 }
 {
   const s = pres.addSlide({ masterName: "RE Title", sectionTitle });
-  s.addText("ALL PHASES BUILT · ACCEPTANCE 10 / 10", { placeholder: "eyebrow" });
+  s.addText("ALL PHASES BUILT · LAND ACQUISITION ADDED · ACCEPTANCE 15 / 17", { placeholder: "eyebrow" });
   s.addText("Ready for real data", { placeholder: "title" });
-  s.addText("Open items need the owner: live WhatsApp Business credentials, a Google Maps key if wanted, and online card payments in a later release.", { placeholder: "body" });
+  s.addText("Open items: settle demo deal LD-00002 (rebuild schedules, capitalise the difference); live WhatsApp Business credentials; a Google Maps key if wanted; online card payments in a later release.", { placeholder: "body" });
 }
 
 (async () => {

@@ -32,7 +32,7 @@ SHOT = {
 	# land
 	"land": {"path": "/re/land", "wait": 6000},
 	"land-board": {"path": "/re/land", "wait": 6000, "clip": "text=Acquisition pipeline"},
-	"land-sheet": {"path": "/re/land?parcel=RE-KH-00003", "wait": 6000, "cropFrom": 0.6, "cropTop": 22, "cropHeight": 600},
+	"land-sheet": {"path": "/re/land?parcel=RE-KH-00003", "wait": 6000, "cropFrom": 0.6, "cropTop": 22, "cropHeight": 600, "dpr": 3.5},
 	"land-legal": {"path": "/re/land/legal", "wait": 5000},
 	"land-payments": {"path": "/re/land/payments", "wait": 5000},
 	"parcel": {"path": "/re/d/re-land-parcel/{parcel}", "wait": 4500},

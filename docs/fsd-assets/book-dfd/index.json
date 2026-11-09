@@ -1,0 +1,86 @@
+[
+ {
+  "file": "01.png",
+  "title": "DFD level 0 — Zarmeen Gardens Real Estate ERP (context)",
+  "sub": "Everyone outside the system and what passes between them",
+  "cap": "DFD level 0 — the whole ERP in context: land owners, buyers, plot owners, agents, management, banks, government, suppliers, messaging and staff."
+ },
+ {
+  "file": "02.png",
+  "title": "DFD level 1 — Zarmeen Gardens Real Estate ERP",
+  "sub": "1–5 land in, plots sold, money collected · 6–10 after the sale, society, cost, reports",
+  "cap": "DFD level 1 — the whole ERP: land acquisition → project & map → CRM → booking → collections, then post-sale, society, development, documents and reports."
+ },
+ {
+  "file": "03.png",
+  "title": "Process flow — from khasra to collected installment",
+  "sub": "Zarmeen Gardens Real Estate ERP",
+  "cap": "Process flow — land is acquired before it is plotted; plots are sold, installments collected and post-sale changes approved."
+ },
+ {
+  "file": "04.png",
+  "title": "DFD level 0 — land acquisition (Module 0)",
+  "sub": "Khasras, sellers, deals, payments, papers and courts",
+  "cap": "DFD level 0 — land acquisition in context: land owners, the Land Manager, approvers, revenue office, banks, courts, FBR and the project map."
+ },
+ {
+  "file": "05.png",
+  "title": "DFD level 1 — land acquisition",
+  "sub": "Khasra → diligence → deal → approval → payments / plots → registry",
+  "cap": "DFD level 1 — land acquisition: khasras and co-owners, due diligence, the deal (iqrar nama), approval and invoices, seller payments, plot adjustments, registry and capitalisation."
+ },
+ {
+  "file": "06.png",
+  "title": "Land purchase process flow",
+  "sub": "From a khasra on the ground to land cost in the project",
+  "cap": "Land purchase process flow — co-owners from the fard, due diligence gate, the iqrar nama, approval and invoices, seller payments, registry and capitalisation."
+ },
+ {
+  "file": "07.png",
+  "title": "DFD level 0 — sales & booking",
+  "sub": "Leads, site visits, bookings and their invoices",
+  "cap": "DFD level 0 — sales & booking in context: buyers, agents and dealers, the Sales Manager, WhatsApp, plot inventory, accounts and documents."
+ },
+ {
+  "file": "08.png",
+  "title": "DFD level 1 — sales & booking",
+  "sub": "Lead → visit → deal → booking → schedule & invoice → allotment",
+  "cap": "DFD level 1 — sales & booking: leads and follow-ups, site visits, the deal pipeline, booking, discount approval, the schedule and Sales Invoice, allotment."
+ },
+ {
+  "file": "09.png",
+  "title": "DFD level 0 — collections & recovery",
+  "sub": "Receipts, reminders, surcharges and dunning",
+  "cap": "DFD level 0 — collections & recovery in context: plot owners, recovery officers, accounts, bank, messaging, approvals and bookings."
+ },
+ {
+  "file": "10.png",
+  "title": "DFD level 1 — collections & recovery",
+  "sub": "Receipt → allocation → reminders → surcharge → dunning → waiver",
+  "cap": "DFD level 1 — collections & recovery: receipts allocated oldest-due first, reminders, monthly surcharge, recovery and dunning, waivers with approval."
+ },
+ {
+  "file": "11.png",
+  "title": "DFD level 1 — post-sale operations",
+  "sub": "Transfers, cancellations, re-allotments, merges and commissions — all approved",
+  "cap": "DFD level 1 — post-sale operations: transfer (no-dues check), cancellation and refund, re-allotment, plot merge, commissions — each through the approval workflow."
+ },
+ {
+  "file": "12.png",
+  "title": "DFD level 0 — society & maintenance",
+  "sub": "Monthly bills, collection, complaints and planned maintenance",
+  "cap": "DFD level 0 — society & maintenance in context: owners, the Society Manager, technicians, WhatsApp, accounts, map features and occupied plots."
+ },
+ {
+  "file": "13.png",
+  "title": "DFD level 1 — society & maintenance",
+  "sub": "Charge heads → bills → collection → defaulters · complaints → jobs",
+  "cap": "DFD level 1 — society & maintenance: charge heads, monthly billing with arrears, bulk collection, defaulters, complaint jobs and planned maintenance."
+ },
+ {
+  "file": "14.png",
+  "title": "DFD level 1 — development, stock & assets",
+  "sub": "Cost heads as Projects with budgets; buying, stock, assets and land cost",
+  "cap": "DFD level 1 — development: cost heads and budgets, material requests and POs, receipts into the site store, issues to cost heads, assets with depreciation and the land cost from Module 0."
+ }
+]
