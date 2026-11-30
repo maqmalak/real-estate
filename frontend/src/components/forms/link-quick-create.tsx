@@ -15,6 +15,12 @@ import {
   CRM_TERRITORY_FORM_FIELDS,
 } from "./form-configs";
 
+/** Values of the record being edited, offered to "+" dialogs opened from it: a field the new record shares with the
+ *  page (a khasra created from a land deal gets the deal's project) starts filled. Only CONTEXT_KEYS pass through, so
+ *  unrelated same-named fields (status, title …) never leak into a new master. */
+export const QuickCreateContext = React.createContext<Record<string, unknown>>({});
+const CONTEXT_KEYS = ["project", "company", "mauza", "tehsil", "district"];
+
 // FrappeForm imports field-primitives, which imports this file (for the "+" button) — a static import
 // here would make that a cycle, so load the form lazily. By the time the dialog opens it's resolved.
 const FrappeForm = React.lazy(() => import("./frappe-form").then((m) => ({ default: m.FrappeForm })));
@@ -88,6 +94,7 @@ export function LinkQuickCreateDialog({
   const spec = specProp ?? QUICK_CREATE[doctype];
   const { createDoc } = useFrappeCreateDoc<Record<string, any>>();
   const { mutate } = useSWRConfig();
+  const pageValues = React.useContext(QuickCreateContext);
   const [values, setValues] = React.useState<Record<string, any>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState<string | null>(null);
@@ -99,10 +106,13 @@ export function LinkQuickCreateDialog({
     const defaults: Record<string, any> = {};
     spec.fields.forEach((f) => {
       if (f.default !== undefined) defaults[f.fieldname] = f.default;
+      const fromPage = pageValues[f.fieldname];
+      if (CONTEXT_KEYS.includes(f.fieldname) && fromPage !== undefined && fromPage !== null && fromPage !== "") defaults[f.fieldname] = fromPage;
     });
     setValues({ ...defaults, [spec.fields[0].fieldname]: (initialValue ?? "").trim() });
     setErrors({});
     setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- page values are read once, when the dialog opens
   }, [open, spec, initialValue]);
 
   if (!spec) return null;

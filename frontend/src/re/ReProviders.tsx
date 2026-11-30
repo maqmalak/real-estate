@@ -4,7 +4,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "./providers/auth";
 import { useTheme } from "./providers/theme";
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } } });
+export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } } });
 
 function ThemedToaster() {
   const { dark } = useTheme();

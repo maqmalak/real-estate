@@ -37,6 +37,12 @@ class RELandPayment(Document):
 				frappe.throw(_("Only the token (bayana) can be paid before the deal is approved"))
 			if amount > self.balance_before + 0.5:
 				frappe.throw(_("Amount is more than {0}'s balance of Rs {1}").format(line.owner_name, frappe.utils.fmt_money(self.balance_before, 0)))
+			if flt(self.wht_rate) < 0 or flt(self.wht_rate) >= 100:
+				frappe.throw(_("Withholding tax % must be between 0 and 100 (got {0})").format(flt(self.wht_rate)), title=_("Invalid withholding tax"))
+			if flt(self.wht_rate):
+				self.wht_amount = round(amount * flt(self.wht_rate) / 100, 2)  # the rate decides; a stale typed amount never wins
+			if flt(self.wht_amount) < 0:
+				frappe.throw(_("Withholding tax cannot be negative"), title=_("Invalid withholding tax"))
 			if flt(self.wht_rate) and not flt(self.wht_amount):
 				self.wht_amount = round(amount * flt(self.wht_rate) / 100, 2)
 			if flt(self.wht_amount) >= amount:
@@ -59,4 +65,5 @@ class RELandPayment(Document):
 
 		self.ignore_linked_doctypes = ("Payment Entry", "GL Entry", "Payment Ledger Entry")
 		cancel("Payment Entry", self.payment_entry)
+		self.db_set("workflow_state", "Cancelled")  # also when cancelled with the plain Cancel button, not the workflow action
 		frappe.get_doc("RE Land Deal", self.deal).refresh_ledger()

@@ -19,7 +19,7 @@ const RE_SET = new Set(RE_DOCS.map((d) => d.doctype));
 const short = (dt: string) => dt.replace(/^RE /, "");
 
 /** React form for RE DocTypes, else the shared route table (or the desk). */
-function urlFor(doctype: string, name: string) {
+export function urlFor(doctype: string, name: string) {
   return RE_SET.has(doctype) ? { href: `${docBase(doctype)}/${encodeURIComponent(name)}`, external: false } : docUrl(doctype, name);
 }
 

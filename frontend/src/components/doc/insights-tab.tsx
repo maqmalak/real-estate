@@ -5,6 +5,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
+import { useNavigate } from "react-router-dom";
+import { urlFor } from "./connections-panel";
 import { ArrowRight, ArrowUpRight, Coins, Hash, Link2, ListOrdered, Percent, Ruler, Sparkles, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
 import type { DocConfig, DocValues, ExtraContext } from "./doc-config";
@@ -130,6 +132,14 @@ const TOTAL = ["net_price", "net_due_amount", "total_payable", "total_amount", "
 export function InsightsTab({ config, ctx, values, rows, onOpen }: {
   config: DocConfig; ctx: ExtraContext; values: DocValues; rows: Record<string, DocValues[]>; onOpen: (tab: string) => void;
 }) {
+  const navigate = useNavigate();
+  const openRecord = (doctype: string, name: string) => {
+    const u = urlFor(doctype, name);
+    if (u.external) window.open(u.href, "_blank", "noopener");
+    else navigate(u.href, { state: { from: window.location.pathname, fromLabel: ctx.name } });
+  };
+  const openGroup = (g: { doctype: string; count: number; rows: { name: string }[] }) =>
+    g.count === 1 && g.rows[0] ? openRecord(g.doctype, g.rows[0].name) : onOpen("Connections");
   const name = ctx.name ?? "";
   const { data: conn } = useFrappeGetCall<{ message: ConnGroup[] }>("mm_core.connections.get_connections", { doctype: config.doctype, name }, name ? `insights-conn:${config.doctype}:${name}` : null);
   const groups = (conn?.message ?? []).filter((g) => g.count > 0).sort((a, b) => b.count - a.count);
@@ -193,16 +203,26 @@ export function InsightsTab({ config, ctx, values, rows, onOpen }: {
             {groups.slice(0, 12).map((g, i) => {
               const t = TONES[i % TONES.length];
               return (
-                <button key={`${g.group}-${g.doctype}`} type="button" onClick={() => onOpen("Connections")}
-                  className={cn("group relative flex flex-col overflow-hidden rounded-2xl border bg-gradient-to-br to-transparent p-4 text-left transition duration-300 hover:-translate-y-1 hover:shadow-xl", t.wash)}>
+                <div key={`${g.group}-${g.doctype}`} role="button" tabIndex={0}
+                  // one record → open it; several → the Connections tab lists them all (each name below opens its own record)
+                  onClick={() => openGroup(g)} onKeyDown={(e) => { if (e.key === "Enter") openGroup(g); }}
+                  className={cn("group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-gradient-to-br to-transparent p-4 text-left transition duration-300 hover:-translate-y-1 hover:shadow-xl", t.wash)}>
                   <span aria-hidden className={cn("pointer-events-none absolute -right-6 -top-6 size-20 rounded-full blur-2xl", t.glow)} />
                   <span className="relative flex items-center justify-between">
                     <span className={cn("grid size-10 place-items-center rounded-xl bg-gradient-to-br text-base font-bold text-white shadow-md", t.tile)}><CountUp value={g.count} type="Int" /></span>
                     <ArrowUpRight className="size-4 text-muted-foreground/40 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
                   </span>
                   <span className="relative mt-3 truncate font-semibold">{g.label.replace(/^RE /, "")}</span>
-                  <span className="relative mt-0.5 truncate text-xs text-muted-foreground">{g.rows.slice(0, 3).map((r) => r.name).join(" · ")}</span>
-                </button>
+                  <span className="relative mt-0.5 flex flex-wrap gap-x-1.5 truncate text-xs text-muted-foreground">
+                    {g.rows.slice(0, 3).map((r, k) => (
+                      <span key={r.name}>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); openRecord(g.doctype, r.name); }} className="hover:text-primary hover:underline">{r.name}</button>
+                        {k < Math.min(g.rows.length, 3) - 1 ? " ·" : ""}
+                      </span>
+                    ))}
+                    {g.count > 3 && <span>+{g.count - 3} more</span>}
+                  </span>
+                </div>
               );
             })}
           </div>

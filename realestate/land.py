@@ -29,6 +29,8 @@ CHECKLIST = [  # (item, mandatory)
 	("Site demarcation (nishandehi) report", 1), ("Encumbrance / mortgage check", 1), ("Litigation check", 1),
 	("Seller CNIC verification", 1), ("Legal opinion", 1),
 ]
+# further items a land manager can pick on a khasra's checklist (the "Item" dropdown = CHECKLIST + these)
+CHECKLIST_EXTRA = ["Registry deed copy", "Power of attorney verification", "Legal heirs / succession certificate", "Physical possession check", "Access road (rasta) verification", "Revenue tax (malia) paid", "Other"]
 APPROVERS = ("System Manager", "Accounts Manager")
 LAND_STAFF = ("System Manager", "Land Manager", "Accounts Manager", "Accounts User", "Projects Manager")
 SUPPLIER_GROUP = "Land Owners"

@@ -2,12 +2,14 @@
 import {
   Archive, Building, CalendarCheck, ClipboardList, FileBadge, FileText, Grid3x3, HandCoins, Layers, ListChecks, Map, MapPinned,
   Megaphone, MessageCircle, MessagesSquare, Receipt, Ruler, Settings, Upload, Wallet, Wrench, Zap, Repeat2, Ban, Combine, BadgePercent,
-  CheckCircle2, XCircle, Send, Gavel, LandPlot, ScrollText, UserSquare2, CalendarRange, History, type LucideIcon,
+  CheckCircle2, XCircle, Send, Gavel, LandPlot, ScrollText, UserSquare2, CalendarRange, History, BookOpen, type LucideIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Link, useSearchParams } from "react-router-dom";
 import type { DocConfig, DocValues, ExtraContext, FormAction } from "@/components/doc/doc-config";
 import { get } from "@/re/lib/api";
+import { mutate as globalMutate } from "swr";
+import { queryClient } from "./ReProviders";
 import { callDocMethod, humanizeError, postCall } from "@/services/frappe";
 import { slugOf, type Enhancer } from "./meta/buildConfig";
 import { BookingPlanPreview, PlanPreview } from "./components/record/PlanPreview";
@@ -26,6 +28,60 @@ import { LocationCapture } from "./components/map/LocationCapture";
 import { ImportPreview } from "./components/map/ImportPreview";
 import { PlotProfile } from "./components/record/PlotProfile";
 import { DealRevisions, RevisionBadge } from "./components/land/DealRevisions";
+import { DealSetup } from "./components/land/DealSetup";
+import { TransferCostDonut } from "./components/land/TransferCostDonut";
+import { ScheduleBuilder } from "./components/land/ScheduleBuilder";
+import { DealDefaultsAutoload } from "./components/land/DealDefaultsAutoload";
+import { DecideCell, SchedulePay, ScheduleSer } from "./components/land/SchedulePay";
+
+/** Schedule status + "Pay" — the deal's name comes from the route (/re/d/re-land-deal/LD-00016). */
+function dealFromRoute(): string | undefined {
+  const d = decodeURIComponent(window.location.pathname.split("/re-land-deal/")[1]?.split("/")[0] ?? "");
+  return d && d !== "new" ? d : undefined;
+}
+function SchedulePayCell({ row }: { row: Record<string, unknown> }) {
+  const deal = dealFromRoute() ?? "";
+  return <SchedulePay row={row} deal={deal && deal !== "new" ? deal : undefined} disabled={!row.name} />;
+}
+import { PaymentOwner, ownerPatch, serLabel, voucherLedgerHref, type PayLine } from "./components/land/PaymentOwner";
+
+// Punjab revenue units (realestate.land_calc): 1 Kanal = 20 Marla, 1 Marla = 9 Sarsai = 272 sqft
+const MARLA_SQFT = 272;
+const toSqft = (kanal: number, marla: number, sqft = 0, sarsai = 0) => Math.round(((kanal * 20 + marla + sarsai / 9) * MARLA_SQFT + sqft) * 10000) / 10000;
+function splitSqft(total: number): [number, number, number] {
+  const marlas = Math.floor((Math.max(total, 0) + 1e-6) / MARLA_SQFT);
+  return [Math.floor(marlas / 20), marlas % 20, Math.round((total - marlas * MARLA_SQFT) * 100) / 100];
+}
+/** Owner-line defaults for a khasra (realestate.land_setup.line_defaults): the owner's unsold share and the khasra's rate. */
+async function lineDefaults(parcel: string, row: Record<string, unknown>, vals: Record<string, unknown>) {
+  const deal = decodeURIComponent(window.location.pathname.split("/re-land-deal/")[1]?.split("/")[0] ?? "");
+  const d = await get<{ stage: string; kanal: number; marla: number; sqft: number; rate: number; unit: string }>("realestate.land_setup.line_defaults", {
+    parcel, land_owner: (row.land_owner as string) || "", deal: deal && deal !== "new" ? deal : "",
+  });
+  const out: Record<string, unknown> = { parcel_stage: d.stage ?? null };
+  if (!(Number(row.kanal) || Number(row.marla) || Number(row.sqft))) Object.assign(out, { kanal: d.kanal, marla: d.marla, sqft: d.sqft });
+  if (!Number(row.rate) && d.rate) Object.assign(out, { rate: d.rate, unit: d.unit });
+  else if (!row.unit) out.unit = String(vals.rate_unit || d.unit || "Kanal");
+  return out;
+}
+
+function fmtArea(total: number): string {
+  const [k, m, s] = splitSqft(total);
+  return [k ? `${k}K` : "", m ? `${m}M` : "", s ? `${s}sqft` : ""].filter(Boolean).join("-") || "0";
+}
+
+const STAGE_TONE: Record<string, string> = {
+  Acquired: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", "Possession Taken": "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  "Registry / Mutation Done": "bg-teal-500/10 text-teal-700 dark:text-teal-400", "Payment in Progress": "bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  "Agreement Signed": "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400", "Token Paid": "bg-violet-500/10 text-violet-700 dark:text-violet-400",
+  Disputed: "bg-rose-500/10 text-rose-700 dark:text-rose-400", Dropped: "bg-slate-500/10 text-slate-600 dark:text-slate-400",
+};
+function StageChip({ stage }: { stage?: string }) {
+  if (!stage) return <span className="px-2 text-xs text-muted-foreground">—</span>;
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${STAGE_TONE[stage] ?? "bg-amber-500/10 text-amber-700 dark:text-amber-400"}`}>{stage}</span>;
+}
+import { ChecklistAutoload } from "./components/land/ChecklistAutoload";
+import { LedgerLink, OwnerSummary, ledgerHref } from "./components/land/OwnerSummary";
 
 export interface ReDoc {
   doctype: string;
@@ -180,15 +236,42 @@ const landDealActions = (): FormAction[] => {
     { label: "Post transfer costs", icon: Receipt, show: (x) => !x.isNew && state(x) === "Approved", run: run("RE Land Deal", "post_transfer_costs", "Transfer costs posted to the land cost") },
     { label: "Refresh from ledger", icon: Repeat2, show: (x) => !x.isNew, run: run("RE Land Deal", "refresh_ledger", "Paid and balance re-read from the ledger") },
     { label: "Capitalise land cost", icon: CheckCircle2, show: (x) => (x.values.status === "Completed" || x.values.status === "Closed") && !x.values.capitalisation_entry, run: run("RE Land Deal", "capitalise", "Land cost moved to the project's land cost") },
+    // contract status (RE Land Deal.set_status): cancel / dispute need a reason; a deal with payments is cancelled owner by owner through amendments
+    { label: "Cancel deal", icon: Ban, show: (x) => !x.isNew && !["Cancelled", "Closed"].includes(String(x.values.status)), run: setStatus("Cancelled", true) },
+    { label: "Mark disputed", icon: Gavel, show: (x) => !x.isNew && !["Cancelled", "Closed", "Disputed"].includes(String(x.values.status)), run: setStatus("Disputed", true) },
+    { label: "Close deal", icon: CheckCircle2, show: (x) => x.values.status === "Completed", run: setStatus("Closed", false) },
+    { label: "Reopen deal", icon: Repeat2, show: (x) => ["Cancelled", "Disputed", "Closed"].includes(String(x.values.status)), run: setStatus("Reopen", false) },
   ];
 };
+function setStatus(status: string, needsReason: boolean) {
+  return async (c: ExtraContext) => {
+    const reason = needsReason ? window.prompt(`Reason for "${status}" on ${c.name}:`)?.trim() : window.confirm(`${status === "Reopen" ? "Reopen" : status} ${c.name}?`) ? "" : null;
+    if (reason === null || reason === undefined || (needsReason && !reason)) return;
+    try {
+      await callDocMethod("set_status", "RE Land Deal", c.name ?? "", { status, reason });
+      toast.success(`${c.name}: ${status === "Reopen" ? "reopened" : status.toLowerCase()}`);
+      c.reload();
+    } catch (e) {
+      toast.error(humanizeError(e));
+    }
+  };
+}
 /** Seller payments and plot adjustments: pay directly up to the limit, otherwise submit for Admin / Accounts approval. */
+/** After a seller payment / plot adjustment is paid, approved or cancelled the deal's Paid, Balance and schedule change on
+ *  the server — drop every cached copy so the deal page, the payment's owner card and the owner summary show it at once. */
+function refreshLand(deal?: string) {
+  if (deal) void globalMutate(`micromax.doc.one.RE Land Deal.${deal}`);
+  void globalMutate((key) => typeof key === "string" && key.startsWith("micromax.doc.one.RE Land Owner."));
+  for (const k of ["payment-lines", "owner-summary", "deal-masters", "deal-revisions"]) void queryClient.invalidateQueries({ queryKey: [k] });
+}
+
 const landSubmitActions = (doctype: string, direct?: string): FormAction[] => {
   const act = (action: string) => async (c: ExtraContext) => {
     try {
       const r = await postCall<{ state: string }>("realestate.land.act", { doctype, name: c.name, action });
       toast.success(`${action}: ${r.state}`);
       c.reload();
+      refreshLand(c.values.deal as string | undefined);
     } catch (e) {
       toast.error(humanizeError(e));
     }
@@ -213,6 +296,49 @@ export const ENHANCERS: Record<string, Enhancer> = {
     subtitle: "Khasras — revenue record, area per fard, co-owners and shares, acquisition stage and due diligence",
     extend: extend((c) => ({
       topFilters: { searchLabel: "Khasra / mauza", fields: [{ field: "stage", label: "Stage" }, { field: "land_type", label: "Land type" }] },
+      extra: (ctx: ExtraContext) => <ChecklistAutoload ctx={ctx} />,
+      // live maths: khasra area, each co-owner's share (sqft and %), and the stage from the latest pipeline row
+      compute: (v, rows) => {
+        const latest = ((rows.stages ?? []) as Record<string, unknown>[])
+          .map((r, i) => ({ r, i }))
+          .filter(({ r }) => r.stage)
+          .sort((a, b) => String(a.r.stage_date ?? "").localeCompare(String(b.r.stage_date ?? "")) || a.i - b.i)
+          .pop()?.r;
+        const owners = (rows.owners ?? []) as Record<string, unknown>[];
+        const shares = owners.map((o) => toSqft(Number(o.share_kanal) || 0, Number(o.share_marla) || 0, Number(o.share_sqft) || 0));
+        const ownersSqft = shares.reduce((a, b) => a + b, 0);
+        const typed = toSqft(Number(v.area_kanal) || 0, Number(v.area_marla) || 0, 0, Number(v.area_sarsai) || 0);
+        // no fard area typed yet: the shares are measured against the co-owners' total (saved as the khasra area)
+        const area = typed || ownersSqft;
+        const out: Record<string, unknown> = {};
+        Object.assign(out, { area_sqft: area, area_acre: Math.round((area / (MARLA_SQFT * 20 * 8)) * 10000) / 10000, area_display: fmtArea(area), owners_sqft: ownersSqft });
+        if (latest && latest.stage !== v.stage) out.stage = latest.stage;
+        const newOwners = owners.map((o, i) => {
+          const total = shares[i];
+          const pct = area ? Math.round((total / area) * 1000000) / 10000 : 0;
+          return o.share_sqft_total === total && o.share_pct === pct ? o : { ...o, share_sqft_total: total, share_pct: pct };
+        });
+        const changed = Object.entries(out).some(([k, x]) => v[k] !== x) || newOwners.some((o, i) => o !== owners[i]);
+        return changed ? { values: out, rows: { owners: newOwners } } : undefined;
+      },
+      children: c.children?.map((ch) => ch.key !== "owners" ? ch : {
+        ...ch,
+        // a new co-owner starts with whatever of the fard area is not yet allocated
+        newRow: (v: Record<string, unknown>, list: Record<string, unknown>[]) => {
+          const area = Number(v.area_sqft) || 0;
+          const used = list.reduce((a, o) => a + (Number(o.share_sqft_total) || 0), 0);
+          const [k, m, sq] = splitSqft(Math.max(area - used, 0));
+          return { ...(ch.newRow?.(v as never, list as never) ?? {}), share_kanal: k, share_marla: m, share_sqft: sq };
+        },
+        totals: (list: Record<string, unknown>[]) => {
+          const used = list.reduce((a, o) => a + (Number(o.share_sqft_total) || 0), 0);
+          const pct = list.reduce((a, o) => a + (Number(o.share_pct) || 0), 0);
+          return [
+            { label: "Co-owners", value: list.length, align: "left" as const },
+            { label: "Allocated", value: `${fmtArea(used)} · ${pct.toFixed(2)}%`, align: "right" as const },
+          ];
+        },
+      }),
       listFields: Array.from(new Set([...c.listFields, "title", "mauza", "khasra_nos", "area_display", "stage", "land_type", "diligence_clear"])),
       summary: (v) => [
         { label: "Stage", value: String(v.stage ?? "Identified"), tone: v.stage === "Acquired" || v.stage === "Possession Taken" ? "emerald" : v.stage === "Disputed" || v.stage === "Dropped" ? "rose" : "amber" },
@@ -229,7 +355,71 @@ export const ENHANCERS: Record<string, Enhancer> = {
     subtitle: "Land purchase deals and agreements to sell — owner lines, extensions, seller schedules and amendments",
     extend: extend((c) => ({
       actions: [...landDealActions(), ...docActions("RE Land Deal", ["Land Purchase Agreement", "Land Final Settlement"])],
-      tabPanels: { Revisions: { after: (ctx: ExtraContext) => <DealRevisions name={ctx.isNew ? undefined : ctx.name} current={Number(ctx.values.revision_no ?? 0) || undefined} /> } },
+      insights: (ctx: ExtraContext) => (ctx.isNew ? null : <TransferCostDonut ctx={ctx} />),
+      extra: (ctx: ExtraContext) => <DealDefaultsAutoload ctx={ctx} />,
+      // live owner-line maths (the server repeats it on save): area, area in the rate's unit, due amount and the deal totals
+      compute: (v, rows) => {
+        const lines = (rows.lines ?? []) as Record<string, unknown>[];
+        let due = 0, sqft = 0;
+        const next = lines.map((r) => {
+          const area = toSqft(Number(r.kanal) || 0, Number(r.marla) || 0, Number(r.sqft) || 0);
+          const unit = String(r.unit || v.rate_unit || "Kanal");
+          const inUnit = area / (unit === "Acre" ? MARLA_SQFT * 160 : unit === "Marla" ? MARLA_SQFT : MARLA_SQFT * 20);
+          const lineDue = Math.round(inUnit * (Number(r.rate) || 0) * 100) / 100;
+          const extra = Number(r.extra_amount) || 0;
+          if (r.status !== "Cancelled") { due += lineDue; sqft += area; }
+          const patch = { area_sqft: area, total_area: Math.round(inUnit * 10000) / 10000, area_text: fmtArea(area), due_amount: lineDue, net_due: Math.round((lineDue + extra) * 100) / 100 };
+          return Object.entries(patch).every(([k, x]) => r[k] === x) ? r : { ...r, ...patch };
+        });
+        const out = { due_amount: Math.round(due * 100) / 100, deal_area_sqft: sqft, deal_area_display: fmtArea(sqft) };
+        // transfer costs loaded from the rate table follow the deal's value and area until they are posted
+        const costs = (rows.costs ?? []) as Record<string, unknown>[];
+        const kanals = sqft / (MARLA_SQFT * 20);
+        const nextCosts = costs.map((c) => {
+          if (c.purchase_invoice || !c.__kind || c.__kind === "fixed") return c;
+          const amount = Math.round(c.__kind === "pct" ? (due * Number(c.__rate)) / 100 : Number(c.__rate) * kanals);
+          return c.amount === amount ? c : { ...c, amount };
+        });
+        const transfer = nextCosts.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+        if (costs.length) Object.assign(out, { transfer_cost_total: transfer });
+        const changed = next.some((r, i) => r !== lines[i]) || nextCosts.some((c, i) => c !== costs[i]) || Object.entries(out).some(([k, x]) => v[k] !== x);
+        return changed ? { values: out, rows: { lines: next, costs: nextCosts } } : undefined;
+      },
+      // each owner line shows its khasra's acquisition stage (latest pipeline row) as a coloured chip
+      children: c.children?.map((ch) => ch.key === "extensions" || ch.key === "amendments" ? {
+        ...ch,
+        renderCell: (row: Record<string, unknown>, col: { fieldname: string }) =>
+          (col.fieldname === "status"
+            ? <DecideCell row={row} deal={dealFromRoute()} kind={ch.key === "extensions" ? "extension" : "amendment"} onDone={() => refreshLand(dealFromRoute())} />
+            : ch.renderCell?.(row, col as never)),
+      } : ch.key === "schedule" ? {
+        ...ch,
+        renderCell: (row: Record<string, unknown>, col: { fieldname: string }) =>
+          (col.fieldname === "status" ? <SchedulePayCell row={row} />
+            : col.fieldname === "ser" && row.name ? <ScheduleSer row={row} deal={dealFromRoute()} />
+            : ch.renderCell?.(row, col as never)),
+      } : ch.key !== "lines" ? ch : {
+        ...ch,
+        linkEffects: {
+          ...ch.linkEffects,
+          // picking a khasra (or the owner once the khasra is set) fills the owner's unsold share of it and the khasra's rate
+          parcel: async (v: string, row: Record<string, unknown>, vals: Record<string, unknown>) => {
+            const base = (await ch.linkEffects?.parcel?.(v, row, vals)) ?? {};
+            if (!v) return { ...base, parcel_stage: null };
+            return { ...base, ...(await lineDefaults(v, row, vals)) };
+          },
+          land_owner: async (v: string, row: Record<string, unknown>, vals: Record<string, unknown>) => {
+            const base = (await ch.linkEffects?.land_owner?.(v, row, vals)) ?? {};
+            return row.parcel && v ? { ...base, ...(await lineDefaults(String(row.parcel), { ...row, land_owner: v }, vals)) } : base;
+          },
+        },
+        renderCell: (row: Record<string, unknown>, col: { fieldname: string }) => (col.fieldname === "parcel_stage" ? <StageChip stage={row.parcel_stage as string | undefined} /> : ch.renderCell?.(row, col as never)),
+      }),
+      tabPanels: {
+        Deal: { before: (ctx: ExtraContext) => <DealSetup ctx={ctx} /> },
+        Schedule: { before: (ctx: ExtraContext) => <ScheduleBuilder ctx={ctx} onDone={() => { ctx.reload(); refreshLand(ctx.name); }} /> },
+        Revisions: { after: (ctx: ExtraContext) => <DealRevisions name={ctx.isNew ? undefined : ctx.name} current={Number(ctx.values.revision_no ?? 0) || undefined} /> },
+      },
       topFilters: { searchLabel: "Deal / description", fields: [{ field: "status", label: "Status" }, { field: "land_owners_type", label: "Owners" }, { field: "land_for", label: "Land for" }] },
       listFields: Array.from(new Set([...c.listFields, "description", "deal_date", "land_for", "land_owners_type", "deal_area_display", "net_due_amount", "balance_amount", "status", "overdue_lines", "revision_no"])),
       columns: [c.columns[0], { key: "revision_no", label: "Revision", sortable: true, cardHidden: true, render: (r) => <RevisionBadge n={Number(r.revision_no ?? 1)} /> }, ...c.columns.slice(1)],
@@ -250,7 +440,40 @@ export const ENHANCERS: Record<string, Enhancer> = {
     icon: Wallet,
     subtitle: "Payments to land owners — cheque, pay order, transfer or cash, with withholding tax; posted as Payment Entries",
     extend: extend((c) => ({
-      actions: [...landSubmitActions("RE Land Payment", "Pay"), ...docActions("RE Land Payment", ["Land Payment Receipt"])],
+      actions: [
+        ...landSubmitActions("RE Land Payment", "Pay"), ...docActions("RE Land Payment", ["Land Payment Receipt"]),
+        { label: "View ledger", icon: BookOpen, show: (x) => Boolean(x.values.payment_entry), run: (x) => { window.location.assign(voucherLedgerHref(String(x.values.payment_entry))); } },
+      ],
+      // Ser# lists only the chosen deal's owner lines; picking one fills the owner (PaymentOwner loads the lines)
+      fields: c.fields.map((f) => (f.fieldname === "ser" ? { ...f, choices: (v: Record<string, any>) => ((v.__lines ?? []) as PayLine[]).map((l) => ({ value: String(l.ser), label: serLabel(l) })) } : f)),
+      linkEffects: {
+        ...c.linkEffects,
+        deal: () => ({ ser: null, __lines: [], __lines_for: null, ...ownerPatch() }),
+        ser: (v: unknown, vals: Record<string, any>) => ownerPatch(((vals.__lines ?? []) as PayLine[]).find((l) => String(l.ser) === String(v ?? ""))),
+      },
+      omitOnSave: [...(c.omitOnSave ?? []), "__lines", "__lines_for"],
+      validate: (v) => {
+        const e: Record<string, string> = {};
+        const r = Number(v.wht_rate) || 0;
+        if (r < 0 || r >= 100) e.wht_rate = "Enter a rate between 0 and 100, e.g. 1 or 2";
+        if ((Number(v.wht_amount) || 0) < 0) e.wht_amount = "Withholding tax cannot be negative";
+        return e;
+      },
+      // live maths (the server repeats it on save): WHT = amount × rate, net to owner, owner balance after
+      compute: (v) => {
+        const amount = Number(v.amount) || 0;
+        const rate = Number(v.wht_rate) || 0;
+        const refund = v.payment_kind === "Refund Received";
+        const wht = refund ? 0 : rate ? Math.round(amount * rate) / 100 : Number(v.wht_amount) || 0;
+        const out = {
+          wht_amount: refund ? 0 : rate ? wht : v.wht_amount,
+          net_paid: Math.round((amount - wht) * 100) / 100,
+          balance_after: v.balance_before === null || v.balance_before === undefined || v.balance_before === ""
+            ? v.balance_after : Math.round((Number(v.balance_before) + (refund ? amount : -amount)) * 100) / 100,
+        };
+        return Object.entries(out).some(([k, x]) => v[k] !== x) ? { values: out } : undefined;
+      },
+      tabPanels: { ...c.tabPanels, Details: { ...c.tabPanels?.Details, before: (ctx: ExtraContext) => <PaymentOwner ctx={ctx} /> } },
       topFilters: { searchLabel: "Owner / deal", fields: [{ field: "payment_kind", label: "For" }, { field: "workflow_state", label: "Approval" }] },
       listFields: Array.from(new Set([...c.listFields, "deal", "owner_name", "payment_kind", "posting_date", "amount", "net_paid", "workflow_state"])),
       summary: (v) => [
@@ -279,7 +502,15 @@ export const ENHANCERS: Record<string, Enhancer> = {
   "RE Land Owner": {
     icon: UserSquare2,
     subtitle: "Sellers per fard — CNIC, bank details, attorney and legal heirs; each is an ERPNext Supplier in Land Owners",
-    extend: extend((c) => ({ listFields: Array.from(new Set([...c.listFields, "display_name", "cnic", "mobile_no", "supplier"])), actions: docActions("RE Land Owner", ["Land Owner Statement"]) })),
+    extend: extend((c) => ({
+      listFields: Array.from(new Set([...c.listFields, "display_name", "cnic", "mobile_no", "supplier"])),
+      columns: [...c.columns, { key: "supplier_ledger", label: "Ledger", render: (r) => <LedgerLink supplier={r.supplier as string | null} /> }],
+      actions: [
+        ...docActions("RE Land Owner", ["Land Owner Statement"]),
+        { label: "Ledger", icon: BookOpen, show: (x) => !x.isNew && Boolean(x.values.supplier), run: (x) => { window.location.assign(ledgerHref(String(x.values.supplier))); } },
+      ],
+      insights: (ctx: ExtraContext) => <OwnerSummary name={ctx.isNew ? undefined : ctx.name} />,
+    })),
   },
   "RE Land Case": {
     icon: Gavel,

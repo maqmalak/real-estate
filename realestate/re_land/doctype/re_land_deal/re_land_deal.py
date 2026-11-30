@@ -23,6 +23,11 @@ class RELandDeal(Document):
 	# ---------------------------------------------------------------- validate
 	def validate(self):
 		self.ms = land.marla_sqft()
+		for r in list(self.get("amendments") or []) + list(self.get("extensions") or []):
+			if r.status == "Pending" and not r.requested_by:  # added straight in the grid
+				r.requested_by = frappe.session.user
+				if r.meta.has_field("requested_on"):
+					r.requested_on = land.now()
 		self._guard_locked()
 		self._lines()
 		self._totals()
@@ -64,6 +69,7 @@ class RELandDeal(Document):
 			o = frappe.db.get_value("RE Land Owner", r.land_owner, ["display_name", "supplier", "iban", "bank_name"], as_dict=True) or {}
 			r.owner_name = o.get("display_name") or r.land_owner
 			r.area_text = area_text(r)
+			r.parcel_stage = frappe.db.get_value("RE Land Parcel", r.parcel, "stage") if r.parcel else None
 			r.supplier = o.get("supplier")
 			if not r.bank_account and o.get("iban"):
 				r.bank_account = " ".join(x for x in (o.get("bank_name"), o.get("iban")) if x)
@@ -187,6 +193,11 @@ class RELandDeal(Document):
 						 title=_("Due diligence pending"))
 
 	def _refresh_schedule(self):
+		# keep each owner's rows together and in date order — an extension or refund row added later sits with its owner
+		far = getdate("2999-12-31")
+		self.schedule.sort(key=lambda s: (cint(s.ser), getdate(s.due_date) if s.due_date else far, cint(s.idx)))
+		for i, s in enumerate(self.schedule, 1):
+			s.idx = i
 		paid = {cint(r.ser): flt(r.paid_amount) + flt(r.adjusted_amount) for r in self.lines}
 		today = land.today()
 		window = cint(frappe.db.get_single_value("RE Settings", "land_due_window_days")) or 7
@@ -214,6 +225,7 @@ class RELandDeal(Document):
 		approved = self.workflow_state == "Approved"
 		if approved and (not before or before.workflow_state != "Approved"):
 			A.post_deal(self)
+			A.allocate_deal(self)  # the token paid before approval settles the new invoices (AP aging = deal balance)
 		if not approved:
 			return
 		for kind, ser, amount, reason in self.flags.get("postings") or []:
@@ -228,6 +240,7 @@ class RELandDeal(Document):
 			A.post_extension(self, e)
 		if self.flags.get("postings"):
 			self.flags.postings = []
+			A.allocate_deal(self)
 			self.reload()
 			self.flags.amending = True
 			self.save()  # Paid / Balance from the ledger again
@@ -322,6 +335,16 @@ class RELandDeal(Document):
 
 	def _apply(self, a, data: dict):
 		postings = self.flags.setdefault("postings", [])
+		# rows entered straight in the grid carry the new share in fields instead of the JSON payload
+		area = [a.get("new_kanal"), a.get("new_marla"), a.get("new_sqft")]
+		if any(flt(x) for x in area) and not any(data.get(k) is not None for k in ("kanal", "marla", "sqft")):
+			# the new area is the whole of kanal / marla / sqft: 5K-0M means marla 0, not "unchanged"
+			data.update({"kanal": cint(area[0]), "marla": flt(area[1]), "sqft": flt(area[2])})
+		for src, key in (("new_rate", "rate"), ("land_owner", "land_owner"), ("parcel", "parcel")):
+			if a.get(src) not in (None, "", 0) and data.get(key) is None:
+				data[key] = a.get(src)
+		if a.amendment_type in ("Change Share", "Add Seller") and not any(data.get(k) is not None for k in ("kanal", "marla", "sqft", "rate", "land_owner")):
+			frappe.throw(_("Amendment row {0}: enter the new share (kanal / marla / rate) before approving").format(a.idx), title=_("Nothing to change"))
 		if a.amendment_type == "Add Seller":
 			data.setdefault("land_owner", data.pop("owner", None))
 			if not data.get("land_owner"):

@@ -1,3 +1,4 @@
+import { maskFor } from "@/utils/masks";
 import * as React from "react";
 import { cn } from "@/utils/cn";
 import { Label } from "@/components/ui/label";
@@ -142,10 +143,36 @@ export function FieldRenderer({
   const value = raw ?? fetched;
 
   let input: React.ReactNode;
-  switch (fieldtype) {
-    case "Data":
-      input = <Input type="text" value={value ?? ""} disabled={disabled} onChange={(e) => onChange(fieldname, e.target.value)} error={error} placeholder={meta.placeholder} />;
+  const choices = meta.choices?.(values);
+  if (choices) {
+    const current = value === undefined || value === null || value === "" || value === 0 ? "" : String(value);
+    input = (
+      <Select value={current} disabled={disabled} onChange={(e) => onChange(fieldname, e.target.value)} error={error}>
+        <option value="">{choices.length ? "Select…" : "—"}</option>
+        {current && !choices.some((c) => c.value === current) && <option value={current}>{current}</option>}
+        {choices.map((c) => (
+          <option key={c.value} value={c.value}>{c.label}</option>
+        ))}
+      </Select>
+    );
+  } else switch (fieldtype) {
+    case "Data": {
+      // CNIC → 00000-0000000-0 and mobiles → 03XX-XXXXXXX as the user types
+      const mask = maskFor(fieldname, meta.options);
+      input = (
+        <Input
+          type="text"
+          inputMode={mask ? "numeric" : undefined}
+          value={mask && value ? mask.apply(String(value)) : value ?? ""}
+          disabled={disabled}
+          onChange={(e) => onChange(fieldname, mask ? mask.apply(e.target.value) : e.target.value)}
+          error={error}
+          placeholder={meta.placeholder ?? mask?.placeholder}
+          maxLength={mask?.maxLength}
+        />
+      );
       break;
+    }
     case "Date":
     case "Datetime":
       input = (

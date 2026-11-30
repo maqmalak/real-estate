@@ -385,3 +385,67 @@ def post_transfer_costs(deal) -> list[str]:
 		c.db_set("purchase_invoice", name)
 		out.append(name)
 	return out
+
+
+# ---------------------------------------------------------------- payments made outside RE Land Payment
+def tag_payment_entry(doc, method=None):
+	"""A Payment Entry made straight from ERPNext (Accounts → Pay, or a bank import) against a land owner's invoice is
+	tagged with that invoice's deal and owner line, so the deal's Paid / Balance — read from tagged vouchers — still
+	agrees with the supplier ledger. Left alone when it settles invoices of more than one deal line."""
+	if doc.get("re_land_deal") or doc.party_type != "Supplier":
+		return
+	names = [r.reference_name for r in doc.get("references") or [] if r.reference_doctype == "Purchase Invoice" and r.reference_name]
+	if not names:
+		return
+	tags = {(p.re_land_deal, cint(p.re_land_ser)) for p in frappe.get_all("Purchase Invoice", {"name": ("in", names)}, ["re_land_deal", "re_land_ser"])
+			if p.re_land_deal}
+	if len(tags) == 1:
+		doc.re_land_deal, doc.re_land_ser = next(iter(tags))
+
+
+def refresh_tagged_deal(doc, method=None):
+	"""After a direct payment (or its cancellation) re-read the deal's Paid / Balance; RE Land Payment does this itself."""
+	if doc.get("re_land_deal") and not doc.get("re_land_payment") and frappe.db.exists("RE Land Deal", doc.re_land_deal):
+		frappe.get_doc("RE Land Deal", doc.re_land_deal).refresh_ledger()
+
+
+# ---------------------------------------------------------------- allocation (AP aging = deal balance)
+def allocate_line(deal_name: str, ser: int) -> float:
+	"""Allocate an owner line's unallocated debits — the token paid before approval (Payment Entry advance) and plot
+	adjustments (Journal Entry) — to that line's open purchase invoices, oldest first, through ERPNext's Payment
+	Reconciliation. Without it the invoice stays "outstanding" in AP aging although the deal shows it settled, and an
+	accountant (or a bank run) would pay it twice. Returns the amount allocated."""
+	creditors = frappe.db.get_single_value("RE Settings", "land_creditors_account")
+	invoices = frappe.get_all("Purchase Invoice", {"re_land_deal": deal_name, "re_land_ser": cint(ser), "docstatus": 1, "is_return": 0,
+												   "outstanding_amount": (">", 0.5)}, ["name", "supplier", "company"], order_by="posting_date asc, name asc")
+	if not invoices:
+		return 0.0
+	supplier, company = invoices[0].supplier, invoices[0].company
+	tagged_pe = set(frappe.get_all("Payment Entry", {"re_land_deal": deal_name, "re_land_ser": cint(ser), "docstatus": 1, "payment_type": "Pay",
+													 "unallocated_amount": (">", 0.5)}, pluck="name"))
+	tagged_je = set(frappe.get_all("Journal Entry", {"re_land_deal": deal_name, "re_land_ser": cint(ser), "docstatus": 1}, pluck="name"))
+	if not (tagged_pe or tagged_je):
+		return 0.0
+	pr = frappe.new_doc("Payment Reconciliation")
+	pr.update({"company": company, "party_type": "Supplier", "party": supplier, "receivable_payable_account": creditors})
+	pr.get_unreconciled_entries()
+	payments = [p.as_dict() for p in pr.payments if (p.reference_type == "Payment Entry" and p.reference_name in tagged_pe)
+				or (p.reference_type == "Journal Entry" and p.reference_name in tagged_je)]
+	names = {i.name for i in invoices}
+	open_inv = [i.as_dict() for i in pr.invoices if i.invoice_type == "Purchase Invoice" and i.invoice_number in names]
+	if not (payments and open_inv):
+		return 0.0
+	pr.allocate_entries(frappe._dict({"payments": payments, "invoices": open_inv}))
+	total = round(sum(flt(a.allocated_amount) for a in pr.allocation), 2)
+	if total > 0.5:
+		pr.reconcile()
+	return total
+
+
+def allocate_deal(deal) -> float:
+	return round(sum(allocate_line(deal.name, r.ser) for r in deal.lines), 2)
+
+
+def allocate_all() -> dict:
+	"""Repair: allocate every deal's open advances / adjustments (idempotent)."""
+	return {d: allocate_deal(frappe.get_doc("RE Land Deal", d)) for d in frappe.get_all("RE Land Deal", {"workflow_state": "Approved"}, pluck="name")}

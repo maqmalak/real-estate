@@ -125,22 +125,26 @@ def record(doc, method=None, event: str | None = None, reason: str | None = None
 	"""doc_events on_update of RE Land Deal: a new revision when the terms changed since the last one."""
 	if (frappe.flags.in_install or frappe.flags.in_migrate) and method != "backfill":
 		return
-	snap = snapshot(doc)
 	last = _last(doc.name)
+	if not last and (doc.get("workflow_state") or "Draft") == "Draft":
+		return  # drafts are worked freely; the history starts when the deal is first submitted for approval
+	snap = snapshot(doc)
 	old = json.loads(last.snapshot) if last and last.snapshot else None
 	if old is not None and old.get("header") == snap["header"] and all(old.get(t) == snap[t] for t in TABLES):
 		return
 	changes = diff(old, snap) if old is not None else []
 	if not event:
 		state_change = old is not None and (old.get("header") or {}).get("workflow_state") != snap["header"].get("workflow_state")
-		event = _("Created") if old is None and not method == "backfill" else (
+		event = _("Submitted for approval") if old is None and snap["header"].get("workflow_state") == "Pending Approval" else \
+			_("Created") if old is None and not method == "backfill" else (
 			_("History starts") if old is None else (cstr(snap["header"].get("workflow_state")) if state_change else _("Edited")))
 	n = (last.revision_no if last else 0) + 1
 	rev = frappe.get_doc({
 		"doctype": "RE Land Deal Revision", "deal": doc.name, "revision_no": n, "event": event, "revised_on": now_datetime(),
 		"revised_by": frappe.session.user, "reason": reason if reason is not None else (doc.get("revision_reason") or ""),
 		"change_count": len(changes), "summary": "\n".join(_text(c) for c in changes[:12]) + (f"\n… {len(changes) - 12} more" if len(changes) > 12 else "")
-		if changes else (_("Deal created") if event == _("Created") else _("Snapshot of the deal as it stood")),
+		if changes else (_("Deal created") if event == _("Created") else _("Deal as submitted for approval") if event == _("Submitted for approval")
+						 else _("Snapshot of the deal as it stood")),
 		"workflow_state": snap["header"].get("workflow_state"), "status": snap["header"].get("status"),
 		"deal_area_display": snap["totals"].get("deal_area_display"), "net_due_amount": flt(snap["totals"].get("net_due_amount")),
 		"owner_count": len(snap["lines"]), "changes": json.dumps(changes, default=str), "snapshot": json.dumps(snap, default=str),
@@ -229,3 +233,15 @@ def add_line_serials():
 			for i, l in enumerate(lines):
 				l.setdefault("ser", i + 1)
 			frappe.db.set_value("RE Land Deal Revision", r.name, "snapshot", json.dumps(snap, default=str), update_modified=False)
+
+
+def on_trash(doc, method=None):
+	"""Deleting a deal (only possible while nothing is posted on it) takes its revision history with it — the history
+	belongs to the deal and would otherwise block the delete. A deal with vouchers is refused with a clear reason."""
+	posted = [dt for dt, f in (("Purchase Invoice", "re_land_deal"), ("Payment Entry", "re_land_deal"), ("Journal Entry", "re_land_deal"),
+							   ("RE Land Payment", "deal"), ("RE Plot Adjustment", "deal"))
+			  if frappe.db.exists(dt, {f: doc.name, "docstatus": ("!=", 2)})]
+	if posted:
+		frappe.throw(frappe._("{0} has {1} — cancel the deal (Actions → Cancel deal) instead of deleting it").format(doc.name, ", ".join(posted)),
+					 title=frappe._("Deal has accounting"))
+	frappe.db.delete("RE Land Deal Revision", {"deal": doc.name})

@@ -73,6 +73,9 @@ class REPlotAdjustment(Document):
 				left = round(left - use, 2)
 			r.db_set({"booking": booking.name, "receipt": receipt})
 			frappe.db.set_value("RE Plot", r.plot, {"land_adjustment": self.name, "land_deal": self.deal, "society_exempt": 0 if self.charges_apply else 1})
+		from realestate.land_accounts import allocate_line
+
+		allocate_line(self.deal, self.ser)  # the adjustment settles the owner's invoice, so AP aging never shows it due again
 		frappe.get_doc("RE Land Deal", self.deal).refresh_ledger()
 		self._documents()
 
@@ -103,6 +106,7 @@ class REPlotAdjustment(Document):
 				doc.ignore_linked_doctypes = ("WhatsApp Message", "RE Reminder Log", "Communication", "RE Commission", "Sales Invoice", "GL Entry", "Payment Ledger Entry")
 				doc.cancel()
 			frappe.db.set_value("RE Plot", r.plot, {"land_adjustment": None, "land_deal": None, "society_exempt": 0})
+		self.db_set("workflow_state", "Cancelled")
 		frappe.get_doc("RE Land Deal", self.deal).refresh_ledger()
 
 	def _customer(self) -> str:

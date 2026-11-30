@@ -53,6 +53,8 @@ export interface FormFieldMeta {
     | "Column Break"
     | "Tab Break";
   options?: string;
+  /** Choices computed from the form's values — renders the field as a dropdown (e.g. a deal's owner lines for Ser#). */
+  choices?: (values: Record<string, any>) => { value: string; label: string }[];
   reqd?: boolean;
   read_only?: boolean;
   hidden?: boolean;
@@ -321,7 +323,8 @@ export function FrappeLinkField({
             className={`h-9 w-full rounded-md border border-input bg-transparent pl-9 ${value ? (showClear ? "pr-14" : "pr-8") : "pr-8"} text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-muted/50 disabled:text-foreground dark:disabled:bg-white/[0.04]`}
             value={focused ? query : pickedTitle || (value ?? "")}
             title={pickedTitle && value ? `${pickedTitle} (${value})` : undefined}
-            placeholder={meta.placeholder ?? `Search ${meta.label ?? doctype}…`}
+            // a read-only link that is still empty (e.g. the purchase invoice before approval) reads "—", not "Search …"
+            placeholder={disabled ? "—" : meta.placeholder ?? `Search ${meta.label ?? doctype}…`}
             disabled={disabled || !doctype}
             onChange={(e) => {
               setFocused(true);
@@ -461,8 +464,8 @@ export function FrappeLinkField({
       {creatable && (
         <button
           type="button"
-          // hidden inside grid cells (room for the value); "Create …" stays in the dropdown there
-          className="link-create-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [td_&]:hidden"
+          // compact inside grid cells so every link in a child row (deal owner lines, costs) still gets its "+"
+          className="link-create-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [td_&]:h-7 [td_&]:w-7"
           title={`New ${(quick?.label ?? doctype)}`}
           aria-label={`Create new ${(quick?.label ?? doctype)}`}
           // mousedown keeps the search input from blurring first, so its typed text is still available to seed the dialog

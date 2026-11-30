@@ -27,6 +27,7 @@ import { InsightsTab } from "./insights-tab";
 import { ConnectionsPanel } from "./connections-panel";
 import { ActivityTimeline, DocActionsPanel } from "@/components/common/activity-panel";
 import { cn } from "@/utils/cn";
+import { QuickCreateContext } from "@/components/forms/link-quick-create";
 
 interface FormState {
   values: DocValues;
@@ -300,6 +301,21 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
     }
   };
 
+  /** New draft from this cancelled document: editable header values and child rows, without what the system sets. */
+  const amend = () => {
+    const SYSTEM = new Set(["name", "owner", "creation", "modified", "modified_by", "docstatus", "idx", "workflow_state", "amended_from", "doctype"]);
+    const readOnlyFields = new Set(config.fields.filter((f) => f.read_only).map((f) => f.fieldname));
+    const copy: DocValues = {};
+    Object.entries(values).forEach(([k, v]) => {
+      if (!SYSTEM.has(k) && !readOnlyFields.has(k) && !k.startsWith("__") && !Array.isArray(v)) copy[k] = v;
+    });
+    specs.forEach((sp) => {
+      copy[sp.key] = (rows[sp.key] ?? []).map(({ name: _n, parent: _p, parentfield: _pf, parenttype: _pt, idx: _i, __uuid: _u, ...r }) => r);
+    });
+    copy.amended_from = routeName;
+    navigate(`${config.base}/new`, { state: { prefill: copy, from: window.location.pathname, fromLabel: routeName } });
+  };
+
   const run = async (kind: "submit" | "cancel" | "delete") => {
     if (!routeName || isNew) return;
     setBusy(true);
@@ -496,6 +512,7 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
   };
 
   return (
+    <QuickCreateContext.Provider value={values}>
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
@@ -546,6 +563,12 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
             {!isNew && config.submittable && docstatus === 1 && canWrite && (
               <Button variant="danger" onClick={() => setConfirm("cancel")} disabled={busyAny}>
                 <Ban className="h-4 w-4" /> Cancel document
+              </Button>
+            )}
+            {!isNew && config.submittable && docstatus === 2 && canWrite && (
+              // ERPNext's Amend: a new draft copied from the cancelled document (named …-1, amended_from set) to correct and submit again
+              <Button variant="submit" onClick={amend} disabled={busyAny} title="Copy this cancelled document into a new draft to correct it">
+                <Copy className="h-4 w-4" /> Amend
               </Button>
             )}
           </>
@@ -622,8 +645,10 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
         </>
       ) : (
         <>
-          <FrappeForm sectionRows={config.sectionRows} fields={visibleFields} values={values} errors={errors} readOnly={readOnly} onChange={onChange} />
+          {config.tabPanels?.[tabs[0]?.label]?.before?.(extraCtx)}
+          <FrappeForm sectionRows={config.sectionRows} fields={visibleFields.filter((f) => f.fieldtype !== "Tab Break")} values={values} errors={errors} readOnly={readOnly} onChange={onChange} />
           {shownSpecs.map(renderSpec)}
+          {config.tabPanels?.[tabs[0]?.label]?.after?.(extraCtx)}
         </>
       )}
 
@@ -684,5 +709,6 @@ function DocFormPageInner({ config }: { config: DocConfig }) {
       />
       {routeName && !isNew && <PrintDialog doctype={config.doctype} name={routeName} open={printing} onClose={() => setPrinting(false)} />}
     </div>
+    </QuickCreateContext.Provider>
   );
 }

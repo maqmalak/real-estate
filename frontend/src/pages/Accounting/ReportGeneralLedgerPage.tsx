@@ -86,19 +86,22 @@ export function ReportGeneralLedgerPage() {
   const accountParam = searchParams.get("account") ?? "";
   const fromParam = searchParams.get("from_date") ?? "";
   const toParam = searchParams.get("to_date") ?? "";
+  // A party's ledger (e.g. "Ledger" on a land owner → their Supplier): all of it, from the first entry
+  const partyTypeParam = searchParams.get("party_type") ?? "";
+  const partyParam = searchParams.get("party") ?? "";
 
   const [filtersOpen, setFiltersOpen] = useState(true);
   // Arriving with a specific voucher to look up (e.g. "View Ledger" from a
   // Journal Entry) — widen the default range so the voucher's own posting
   // date is never accidentally excluded by the usual fiscal-year default.
-  const [fromDate, setFromDate] = useState(fromParam || (voucherNoParam ? "2000-01-01" : ""));
+  const [fromDate, setFromDate] = useState(fromParam || (voucherNoParam || partyParam ? "2000-01-01" : ""));
   const [toDate, setToDate] = useState(toParam || todayISO());
   const [financeBook, setFinanceBook] = useState("");
   const [account, setAccount] = useState(accountParam);
   const [voucherType, setVoucherType] = useState("");
   const [voucherNo, setVoucherNo] = useState(voucherNoParam);
-  const [partyType, setPartyType] = useState("");
-  const [party, setParty] = useState("");
+  const [partyType, setPartyType] = useState(partyTypeParam);
+  const [party, setParty] = useState(partyParam);
   const [costCenter, setCostCenter] = useState("");
   const [project, setProject] = useState("");
   const [opts, setOpts] = useState<Record<string, boolean>>(() =>
@@ -323,13 +326,13 @@ export function ReportGeneralLedgerPage() {
   // the filters panel since the user came here to see results, not tweak inputs.
   const autoRan = useRef(false);
   useEffect(() => {
-    if (autoRan.current || !(voucherNoParam || accountParam)) return;
+    if (autoRan.current || !(voucherNoParam || accountParam || partyParam)) return;
     if (!company || !fromDate || !toDate) return;
     autoRan.current = true;
     setGeneratedFiltersKey(filtersKey);
     setFiltersOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voucherNoParam, accountParam, company, fromDate, toDate, filtersKey]);
+  }, [voucherNoParam, accountParam, partyParam, company, fromDate, toDate, filtersKey]);
 
   return (
     <div className="space-y-4">

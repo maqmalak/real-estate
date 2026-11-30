@@ -428,10 +428,14 @@ def operations(d: Day):
 		for name in frappe.get_all(dt, {"workflow_state": "Pending Approval", "creation": ("<", f"{d.day} 00:00:00")}, pluck="name", limit=5):
 			if d.rng.random() < 0.6:
 				action = "Approve" if d.rng.random() < 0.85 else "Reject"
+				frappe.db.savepoint("demo_act")
 				try:
 					ops.act(dt, name, action)
 					d.add(f"{dt.replace('RE ', '').lower()} {action.lower()}d")
 				except Exception:
+					# undo the half-done submit too (docstatus is written before on_submit runs) — swallowing the error
+					# without this committed a "submitted" transfer whose booking never moved (RE-TRF-2026-00015)
+					frappe.db.rollback(save_point="demo_act")
 					frappe.clear_last_message()
 	customers = frappe.get_all("Customer", {"re_demo": 1, "re_cnic": ("is", "set")}, pluck="name", limit=300)
 	# transfer request (clean booking: nothing overdue, no society dues)
@@ -613,8 +617,11 @@ def inventory(d: Day):
 		rows = [(i, q * d.rng.uniform(0.05, 0.2)) for i, q in dev.WORK[head][0]]
 		if dev._issue(d.company, rows, projects[head], account, cc, wh, d.day, d.rng):
 			d.add("material issues")
-	# accounts pay supplier invoices that are due
-	for pi in frappe.get_all("Purchase Invoice", {"docstatus": 1, "company": d.company, "outstanding_amount": (">", 0), "due_date": ("<=", add_days(d.day, 3))},
+	# accounts pay supplier invoices that are due — not land owners' invoices: sellers are paid through RE Land Payment
+	# (withholding tax, approval limit, seller receipt), which the land demo does
+	land_creditors = frappe.db.get_single_value("RE Settings", "land_creditors_account") or ""
+	for pi in frappe.get_all("Purchase Invoice", {"docstatus": 1, "company": d.company, "outstanding_amount": (">", 0), "due_date": ("<=", add_days(d.day, 3)),
+												  "credit_to": ("!=", land_creditors)},
 							 pluck="name", order_by="due_date", limit=6):
 		if d.chance(0.35):
 			_pay_supplier(pi, d)

@@ -3,7 +3,7 @@
  * who, when, why and what changed (before → after) — with the full snapshot of any revision and a compare with today.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, ChevronDown, Clock, Eye, FilePlus2, GitCompareArrows, History, Pencil, X, XCircle } from "lucide-react";
+import { ArrowRight, Send, CheckCircle2, ChevronDown, Clock, Eye, FilePlus2, GitCompareArrows, History, Pencil, X, XCircle } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { get } from "@/re/lib/api";
@@ -31,6 +31,7 @@ const money = (n: unknown) => `Rs ${Number(n ?? 0).toLocaleString("en-PK", { max
 const when = (s: string) => new Date(s.replace(" ", "T")).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function eventLook(e: string) {
+  if (e === "Submitted for approval") return { icon: Send, cls: "from-amber-400 to-orange-500", chip: "bg-amber-500/10 text-amber-700" };
   if (e === "Created") return { icon: FilePlus2, cls: "from-sky-500 to-blue-600", chip: "bg-sky-500/10 text-sky-700" };
   if (e === "Approved") return { icon: CheckCircle2, cls: "from-emerald-500 to-teal-600", chip: "bg-emerald-500/10 text-emerald-700" };
   if (e === "Rejected") return { icon: XCircle, cls: "from-rose-500 to-red-600", chip: "bg-rose-500/10 text-rose-700" };
@@ -137,13 +138,18 @@ export function DealRevisions({ name, current }: { name?: string; current?: numb
         <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md"><History className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Revision history</p>
-          <p className="text-xs text-muted-foreground">Every saved change to owners, khasra, area, rate, amounts, dates, schedule, costs, approval and status. Payments and ledger refreshes are not revisions.</p>
+          <p className="text-xs text-muted-foreground">Starts when the deal is submitted for approval (R1); after that every saved change to owners, khasra, area, rate, amounts, dates, schedule, costs, approval and status is a revision. Draft edits, payments and ledger refreshes are not.</p>
         </div>
-        <span className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-bold text-indigo-700">Current: R{current ?? data?.[0]?.revision_no ?? "—"}</span>
+        <span className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-bold text-indigo-700">Current: R{data?.length ? (current ?? data[0].revision_no) : "—"}</span>
       </div>
 
       {data && data.length > 1 && <DealCompare deal={name} revisions={data.map((r) => r.revision_no)} />}
 
+      {!isLoading && data && !data.length && (
+        <div className="rounded-2xl border border-dashed bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground">
+          No revisions yet — this deal is still a draft. Revision R1 is recorded when it is <b>submitted for approval</b>.
+        </div>
+      )}
       {isLoading ? <div className="h-40 animate-pulse rounded-2xl border bg-card" /> : (
         <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[19px] before:top-4 before:w-0.5 before:bg-gradient-to-b before:from-indigo-300 before:to-transparent">
           {(data ?? []).map((r, i) => {

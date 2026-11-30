@@ -767,7 +767,11 @@ def plan_overview() -> dict:
 
 QUICK_DENY = {"User", "Company", "Account", "Role", "Role Profile", "DocType", "Module Def", "Currency", "Fiscal Year", "Cost Center", "Warehouse",
 			  "Workflow State", "Print Format", "Letter Head"}
-QUICK_EXTRA = {"Customer": ("re_cnic", "customer_group", "territory"), "Supplier": ("supplier_group",), "Sales Partner": ("partner_type",)}
+QUICK_EXTRA = {"Customer": ("re_cnic", "customer_group", "territory"), "Supplier": ("supplier_group",), "Sales Partner": ("partner_type",),
+			   # land deals: owners and khasras are added from the deal's own rows, so the dialog carries what the fard and the payments need
+			   "RE Land Owner": ("relation", "father_name", "cnic", "mobile_no", "bank_name", "account_title", "iban"),
+			   "RE Land Parcel": ("project", "mauza", "tehsil", "district", "khewat_no", "khatooni_no", "square_no", "killa_nos",
+								  "area_kanal", "area_marla", "land_type", "asking_rate", "rate_unit")}
 QUICK_DEFAULTS = {"Customer": {"customer_type": "Individual"}}  # plot buyers are people
 QUICK_TYPES = {"Data", "Link", "Select", "Int", "Float", "Currency", "Percent", "Date", "Check", "Small Text", "Text", "Phone", "Dynamic Link"}
 
@@ -801,10 +805,10 @@ def quick_entry_meta(doctype: str) -> dict:
 			row["default"] = QUICK_DEFAULTS[doctype][df.fieldname]
 		fields.append(row)
 	first = name_field or meta.title_field
-	fields.sort(key=lambda f: 0 if f["fieldname"] == first else 1)
+	fields.sort(key=lambda f: 0 if f["fieldname"] == first else 1 if f.get("reqd") else 2)  # stable: meta order within each group
 	if not fields and not reason:
 		reason = "no quick-entry fields"
-	return {"doctype": doctype, "eligible": reason is None, "reason": reason, "label": _(doctype.replace("RE ", "")), "fields": fields[:12]}
+	return {"doctype": doctype, "eligible": reason is None, "reason": reason, "label": _(doctype.replace("RE ", "")), "fields": fields[:16]}
 
 
 # ---------------------------------------------------------------- customer insights

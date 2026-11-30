@@ -33,7 +33,7 @@ interface PeInsights {
 }
 const usePeInsights = (c: ExtraContext) =>
   useSWR(!c.isNew && c.name ? `pe-insights:${c.name}:${c.values.modified ?? ""}` : null,
-    () => postCall<PeInsights>("micromax.payment_insights.get_payment_insights", { name: c.name }), { revalidateOnFocus: false });
+    () => postCall<PeInsights>("realestate.payment_insights.get_payment_insights", { name: c.name }), { revalidateOnFocus: false });
 
 /* ------------------------------------------------------------------ Payment tab: at a glance */
 function PaymentGlance(c: ExtraContext) {

@@ -52,7 +52,11 @@ doc_events = {
 		"Dunning", "Asset", "RE Booking", "RE Payment", "RE Plot Transfer", "RE Booking Cancellation", "RE Plot Merge",
 		"RE Surcharge Waiver", "RE Re-allotment")},
 	# keeps the audit guard above; cancelling a commission's Payment Entry makes the commission payable again
-	"Payment Entry": {"on_trash": "realestate.audit.keep_financial_records", "on_cancel": "realestate.commissions.on_payment_entry_cancel"},
+	# a payment made straight from ERPNext against a land owner's invoice is tagged with its deal and refreshes it
+	"Payment Entry": {"on_trash": "realestate.audit.keep_financial_records",
+					  "before_validate": "realestate.land_accounts.tag_payment_entry",
+					  "on_submit": "realestate.land_accounts.refresh_tagged_deal",
+					  "on_cancel": ["realestate.commissions.on_payment_entry_cancel", "realestate.land_accounts.refresh_tagged_deal"]},
 }
 
 # plot merge: the merged-away plots leave the khasra / deal plot lists (kept with the audit guard above)
@@ -61,7 +65,8 @@ doc_events["RE Plot Merge"] = {**doc_events.get("RE Plot Merge", {}), "on_submit
 doc_events["RE Block"] = {**doc_events.get("RE Block", {}), "after_delete": "realestate.land_link.refresh_summaries"}
 # land deal: every saved change to its terms becomes a numbered revision (realestate.land_revisions)
 doc_events["RE Land Deal"] = {**doc_events.get("RE Land Deal", {}),
-							  "on_update": ["realestate.land_link.refresh_doc", "realestate.land_revisions.record"]}
+							  "on_update": ["realestate.land_link.refresh_doc", "realestate.land_revisions.record"],
+							  "on_trash": "realestate.land_revisions.on_trash"}
 # booking: also warn (or block) when the plot's land is not clear — merged so the audit guard above stays
 doc_events["RE Booking"] = {**doc_events.get("RE Booking", {}), "validate": "realestate.land_link.booking_title_check"}
 

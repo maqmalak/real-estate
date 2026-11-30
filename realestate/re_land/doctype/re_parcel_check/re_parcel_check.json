@@ -16,11 +16,12 @@
  "fields": [
   {
    "fieldname": "item",
-   "fieldtype": "Data",
+   "fieldtype": "Select",
    "label": "Check",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 3
+   "columns": 3,
+   "options": "Latest fard-e-malkiat\nJamabandi\nMutation (intiqal) history\nAks shajra (map)\nSite demarcation (nishandehi) report\nEncumbrance / mortgage check\nLitigation check\nSeller CNIC verification\nLegal opinion\nRegistry deed copy\nPower of attorney verification\nLegal heirs / succession certificate\nPhysical possession check\nAccess road (rasta) verification\nRevenue tax (malia) paid\nOther"
   },
   {
    "fieldname": "mandatory",
@@ -74,7 +75,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-05 12:00:00.000000",
+ "modified": "2026-11-30 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "RE Land",
  "name": "RE Parcel Check",
