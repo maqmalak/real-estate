@@ -135,7 +135,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // `location.assign` sidesteps that entirely and, as a bonus, hard-resets
     // every in-memory cache (SWR, component state) rather than leaving stale
     // authenticated data sitting behind the login screen.
-    window.location.assign("/login");
+    // "/re", not "/login": on the production site /login is Frappe's own page, while /re is the React app, which — signed
+    // out — shows its own login screen (and returns there after signing in).
+    window.location.assign("/re");
   }, [updateCurrentUser, getUserCookie]);
 
   const hasRole = React.useCallback(

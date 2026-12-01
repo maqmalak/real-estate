@@ -399,7 +399,7 @@ function Shell() {
         </div>
         <div className="flex items-center gap-2">
           <LangSwitch />
-          <button onClick={() => void logout().then(() => window.location.assign("/login"))} className="rounded-lg p-2 hover:bg-accent" aria-label={t("Sign out")}><LogOut className="size-4 rtl:rotate-180" /></button>
+          <button onClick={() => void logout().then(() => window.location.assign("/portal"))} className="rounded-lg p-2 hover:bg-accent" aria-label={t("Sign out")}><LogOut className="size-4 rtl:rotate-180" /></button>
         </div>
       </header>
       {PREVIEW && <PreviewBanner />}
