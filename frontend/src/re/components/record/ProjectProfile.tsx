@@ -5,12 +5,12 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, Building2, CalendarClock, HandCoins, Hammer, Landmark, LandPlot, MapPin, Package, TrendingUp, Wallet,
+  Building2, HandCoins, Hammer, Landmark, LandPlot, MapPin, Package, TrendingUp, Wallet,
 } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { axisShort, C, ChartCard, ChartTip, Highlights, KpiCard, STATUS_TONE, useChartTheme, useLegendToggle, type Highlight } from "@/re/components/analytics/kit";
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axisShort, C, ChartCard, ChartTip, Highlights, MiniKpi, STATUS_TONE, useChartTheme, useLegendToggle, type Highlight } from "@/re/components/analytics/kit";
 import { Skeleton } from "@/re/components/ui/skeleton";
 import { get, getList } from "@/re/lib/api";
 import { money, num } from "@/re/lib/format";
@@ -23,8 +23,10 @@ interface Sales { bookings: number; net_sales: number; paid: number; outstanding
 interface Month { month: string; bookings: number; sales: number; collected: number }
 interface Feature { category: string; n: number; pct: number; done: number; wip: number; cost: number }
 interface Work { name: string; project_name: string; status: string; percent_complete: number; expected_end_date: string | null }
-interface LandUse { category: string; label: string; percent: number; area_kanal: number }
+interface LandUse { category: string; label: string; percent: number; area_kanal: number; details?: string | null }
+interface LandAcq { khasras: number; total_kanal: number; acquired_kanal: number; process_kanal: number; disputed: number; payable: number }
 export interface Profile {
+  land?: LandAcq;
   project: { name: string; project_name: string; location: string | null; company: string | null; total_area_kanal: number; boundary_area_kanal: number; land_use: LandUse[] };
   plots: StatusRow[]; blocks: BlockRow[]; sales: Sales; months: Month[]; features: Feature[]; works: Work[];
   development_pct: number | null; scope: { agent: boolean; name: string | null };
@@ -151,7 +153,6 @@ export function ProjectProfile({ project }: { project: string | undefined }) {
   const k = derive(d);
   const s = d.sales;
   const plotRows = [...d.plots].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
-  const spark = (f: keyof Month) => d.months.map((m) => n0(m[f]));
   const landTotal = d.project.land_use.reduce((a, r) => a + n0(r.percent), 0) || 100;
 
   return (
@@ -196,13 +197,14 @@ export function ProjectProfile({ project }: { project: string | undefined }) {
         </div>
       </section>
 
-      {/* KPIs */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={TrendingUp} label="Net sales" value={money(s.net_sales, { compact: true })} sub={`${num(s.bookings)} bookings · ${money(s.discount, { compact: true })} discount`} spark={spark("sales")} color={C.indigo} />
-        <KpiCard icon={Wallet} label="Collected" value={money(s.paid, { compact: true })} sub={`${k.collection.toFixed(0)}% of sales`} progress={k.collection} spark={spark("collected")} color={C.emerald} />
-        <KpiCard icon={HandCoins} label="Outstanding" value={money(s.outstanding, { compact: true })} sub={`${num(s.possessions)} possessions given`} color={C.amber}
-          footer={<span className="flex items-center gap-1 text-rose-600 dark:text-rose-400"><AlertTriangle className="size-3.5" /> Overdue <b>{money(s.overdue, { compact: true })}</b> · {num(s.overdue_count)} bookings</span>} />
-        <KpiCard icon={Package} label="Unsold stock" value={money(k.stockValue, { compact: true })} sub={`${num(k.available)} plots available`} progress={pct(k.available, k.total)} color={C.blue} to="/re/d/re-plot?status=Available" />
+      <ProjectStand d={d} k={k} landTotal={landTotal} />
+
+      {/* KPIs — compact */}
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        <MiniKpi icon={TrendingUp} label="Net sales" value={money(s.net_sales, { compact: true })} sub={`${num(s.bookings)} bookings · ${money(s.discount, { compact: true })} discount`} color={C.indigo} />
+        <MiniKpi icon={Wallet} label="Collected" value={money(s.paid, { compact: true })} sub={`${k.collection.toFixed(0)}% of sales`} progress={k.collection} color={C.emerald} />
+        <MiniKpi icon={HandCoins} label="Outstanding" value={money(s.outstanding, { compact: true })} sub={`overdue ${money(s.overdue, { compact: true })} · ${num(s.overdue_count)} bookings`} color={C.amber} alert={n0(s.overdue) > 0} />
+        <MiniKpi icon={Package} label="Unsold stock" value={money(k.stockValue, { compact: true })} sub={`${num(k.available)} plots available`} progress={pct(k.available, k.total)} color={C.blue} to="/re/d/re-plot?status=Available" />
       </div>
 
       <Highlights items={insights(d, k)} />
@@ -227,55 +229,8 @@ export function ProjectProfile({ project }: { project: string | undefined }) {
           </ResponsiveContainer>
         </ChartCard>
 
-        <Panel title="Land use" sub={`${num(d.project.total_area_kanal)} kanal planned`} icon={LandPlot}>
-          <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-muted">
-            {d.project.land_use.map((r, i) => (
-              <div key={r.label} title={`${r.label}: ${r.percent}%`} style={{ width: `${(n0(r.percent) * 100) / landTotal}%`, background: LAND[i % LAND.length] }} />
-            ))}
-          </div>
-          <ul className="space-y-2">
-            {d.project.land_use.map((r, i) => (
-              <li key={r.label} className="flex items-center gap-2.5 text-sm">
-                <span className="size-2.5 shrink-0 rounded-sm" style={{ background: LAND[i % LAND.length] }} />
-                <span className="min-w-0 flex-1 truncate">{r.label}<span className="ml-1.5 text-xs text-muted-foreground">{r.category !== r.label ? r.category : ""}</span></span>
-                <span className="tabular-nums text-xs text-muted-foreground">{num(r.area_kanal)} K</span>
-                <span className="w-10 text-right text-xs font-semibold tabular-nums">{n0(r.percent).toFixed(0)}%</span>
-              </li>
-            ))}
-            {!d.project.land_use.length && <li className="text-sm text-muted-foreground">No land-use plan yet.</li>}
-          </ul>
-        </Panel>
+        <LandUsePanel rows={d.project.land_use} total={landTotal} planned={n0(d.project.total_area_kanal)} />
       </div>
-
-      {/* blocks */}
-      <Panel title="Block progress" sub="Sold share, availability and unsold stock per block" icon={Building2}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {d.blocks.map((b) => {
-            const color = b.color || C.blue;
-            const p = pct(n0(b.sold), n0(b.plots));
-            return (
-              <Link key={b.name} to={`/re/d/re-plot?block=${encodeURIComponent(b.name)}`}
-                className="group relative overflow-hidden rounded-xl border bg-background/60 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
-                <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold">{b.block_name}</p>
-                    <p className="text-[11px] text-muted-foreground">{b.block_type} · {num(b.area_kanal)} kanal</p>
-                  </div>
-                  <span className="text-lg font-bold tabular-nums" style={{ color }}>{p.toFixed(0)}%</span>
-                </div>
-                <Bar100 value={p} color={color} className="mt-3" />
-                <div className="mt-3 grid grid-cols-3 gap-1 text-center text-[11px]">
-                  <Stat label="Sold" value={num(b.sold)} />
-                  <Stat label="Available" value={num(b.available)} />
-                  <Stat label="Planned" value={num(b.planned_plots || b.plots)} />
-                </div>
-                <p className="mt-2 border-t pt-2 text-[11px] text-muted-foreground">Stock <b className="text-foreground">{money(b.stock_value, { compact: true })}</b>{n0(b.held) > 0 && <> · {num(b.held)} on hold</>}</p>
-              </Link>
-            );
-          })}
-        </div>
-      </Panel>
 
       {/* development */}
       <div className="grid gap-5 xl:grid-cols-2">
@@ -294,22 +249,248 @@ export function ProjectProfile({ project }: { project: string | undefined }) {
             {!d.features.length && <li className="text-sm text-muted-foreground">No tracked infrastructure yet.</li>}
           </ul>
         </Panel>
-        <Panel title="Development works" sub="ERPNext Projects for this scheme" icon={CalendarClock}>
-          <ul className="divide-y">
-            {d.works.map((w) => (
-              <li key={w.name} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <Ring value={n0(w.percent_complete)} label={w.name} color={w.status === "Completed" ? C.green : n0(w.percent_complete) >= 50 ? C.teal : C.amber} size={46} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{w.project_name}</p>
-                  <p className="text-[11px] text-muted-foreground">{w.name} · {w.status}{w.expected_end_date ? ` · due ${w.expected_end_date}` : ""}</p>
-                </div>
-              </li>
-            ))}
-            {!d.works.length && <li className="text-sm text-muted-foreground">No development projects linked.</li>}
-          </ul>
-        </Panel>
+        <BlockPanel blocks={d.blocks} sellThrough={k.sellThrough} />
       </div>
     </div>
+  );
+}
+
+type Verdict = "done" | "good" | "watch" | "early";
+const VERDICT: Record<Verdict, { label: string; ring: string; chip: string; dot: string }> = {
+  done: { label: "Done", ring: "border-emerald-500 bg-emerald-500 text-white", chip: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
+  good: { label: "On track", ring: "border-sky-500 bg-sky-500 text-white", chip: "bg-sky-500/10 text-sky-700 dark:text-sky-400", dot: "bg-sky-500" },
+  watch: { label: "Needs attention", ring: "border-amber-500 bg-amber-500 text-white", chip: "bg-amber-500/10 text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
+  early: { label: "Early", ring: "border-slate-400 bg-background text-slate-500", chip: "bg-slate-500/10 text-slate-600 dark:text-slate-400", dot: "bg-slate-400" },
+};
+
+/** "Where the project stands": the scheme's journey — land → plan → sales → collections → development → possession — each
+ *  step with a plain verdict and one sentence, and a one-line overall summary on top. */
+function ProjectStand({ d, k, landTotal }: { d: Profile; k: ReturnType<typeof derive>; landTotal: number }) {
+  const s = d.sales;
+  const planned = n0(d.project.total_area_kanal || d.project.boundary_area_kanal);
+  const land = d.land;
+  // acquired against every khasra targeted (the project's own land plus the next phase), as on the land page
+  const landTarget = land ? Math.max(land.total_kanal, planned) : 0;
+  const landPct = land && landTarget ? Math.min(100, (land.acquired_kanal / landTarget) * 100) : null;
+  const projectLandDone = Boolean(land && planned && land.acquired_kanal + 0.01 >= planned);
+  const dev = k.dev ?? 0;
+  const overdueShare = n0(s.outstanding) ? (n0(s.overdue) / n0(s.outstanding)) * 100 : 0;
+  const possessionPct = k.sold ? (n0(s.possessions) / k.sold) * 100 : 0;
+  const steps: { title: string; pct: number | null; verdict: Verdict; text: string }[] = [
+    {
+      title: "Land", pct: landPct,
+      verdict: landPct === null ? "early" : landPct >= 99 ? "done" : projectLandDone || (land && land.acquired_kanal + land.process_kanal >= planned) ? "good" : "watch",
+      text: land
+        ? `${land.acquired_kanal.toFixed(1)} K / ${landTarget.toFixed(1)} K acquired · ${projectLandDone ? `project land ${planned.toFixed(1)} K fully acquired ✓` : `project land ${Math.round((land.acquired_kanal / (planned || 1)) * 100)}% acquired`}${land.process_kanal ? ` · ${land.process_kanal.toFixed(1)} K in process` : ""}${land.disputed ? ` · ${land.disputed} disputed` : ""}`
+        : "No khasras linked to this scheme",
+    },
+    {
+      title: "Plan", pct: Math.min(100, landTotal),
+      verdict: Math.abs(landTotal - 100) < 0.5 && d.blocks.length ? "done" : "watch",
+      text: `Land use ${landTotal.toFixed(0)}% planned · ${d.blocks.length} blocks · ${num(k.total)} plots`,
+    },
+    {
+      title: "Sales", pct: k.sellThrough,
+      verdict: k.sellThrough >= 90 ? "done" : k.sellThrough >= 25 ? "good" : k.sellThrough > 0 ? "watch" : "early",
+      text: `${num(k.sold)} of ${num(k.total)} plots sold · ${num(k.available)} left (${money(k.stockValue, { compact: true })})`,
+    },
+    {
+      title: "Collections", pct: k.collection,
+      verdict: k.collection >= 98 ? "done" : overdueShare > 10 ? "watch" : s.bookings ? "good" : "early",
+      text: `${money(s.paid, { compact: true })} of ${money(s.net_sales, { compact: true })} received${n0(s.overdue) ? ` · ${num(s.overdue_count)} overdue (${money(s.overdue, { compact: true })})` : " · nothing overdue"}`,
+    },
+    {
+      title: "Development", pct: k.dev,
+      verdict: k.dev === null ? "early" : dev >= 95 ? "done" : dev >= 50 ? "good" : "watch",
+      text: k.dev === null ? "No works tracked yet" : `${dev.toFixed(0)}% built · ${d.features.reduce((a, f) => a + n0(f.done), 0)} works done, ${d.features.reduce((a, f) => a + n0(f.wip), 0)} in progress`,
+    },
+    {
+      title: "Possession", pct: possessionPct,
+      verdict: possessionPct >= 90 ? "done" : possessionPct >= 25 ? "good" : "early",
+      text: `${num(s.possessions)} of ${num(k.sold)} sold plots handed over`,
+    },
+  ];
+  // the step the scheme is working on now: the first that is not done
+  const current = steps.findIndex((x) => x.verdict !== "done");
+  const watch = steps.filter((x) => x.verdict === "watch").map((x) => x.title.toLowerCase());
+  const headline = [
+    landPct === null ? null : projectLandDone ? `The project's land is in hand (${landPct.toFixed(0)}% of all targeted land)` : `${landPct.toFixed(0)}% of the targeted land is acquired`,
+    `${k.sellThrough.toFixed(0)}% of plots are sold`,
+    `${k.collection.toFixed(0)}% of sales are collected`,
+    k.dev !== null ? `development is ${dev.toFixed(0)}% complete` : null,
+  ].filter(Boolean).join(", ");
+  return (
+    <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">Where the project stands</p>
+          <p className="mt-1 text-sm">
+            {headline}.{" "}
+            {watch.length ? <span className="font-medium text-amber-700 dark:text-amber-400">Watch: {watch.join(", ")}.</span>
+              : <span className="font-medium text-emerald-700 dark:text-emerald-400">Nothing needs attention.</span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+          {(Object.keys(VERDICT) as Verdict[]).map((v) => (
+            <span key={v} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5", VERDICT[v].chip)}><i className={cn("size-1.5 rounded-full", VERDICT[v].dot)} />{VERDICT[v].label}</span>
+          ))}
+        </div>
+      </div>
+      <ol className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {steps.map((x, i) => {
+          const v = VERDICT[x.verdict];
+          return (
+            <li key={x.title} className={cn("relative rounded-xl border p-3 transition", i === current ? "border-primary/50 bg-primary/[0.04] shadow-sm ring-1 ring-primary/20" : "bg-background/60")}>
+              {i < steps.length - 1 && <span aria-hidden className="absolute -right-3 top-6 hidden h-0.5 w-3 bg-border xl:block" />}
+              <div className="flex items-center gap-2">
+                <span className={cn("grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-bold", v.ring)}>{x.verdict === "done" ? "✓" : i + 1}</span>
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold leading-tight">{x.title}</p>
+              </div>
+              <div className="mt-2 flex items-end justify-between gap-2">
+                <span className={cn("truncate rounded-full px-1.5 py-px text-[10px] font-semibold", v.chip)}>{i === current ? `Now · ${v.label}` : v.label}</span>
+                {x.pct !== null && <span className="text-xl font-bold leading-none tabular-nums">{Math.round(x.pct)}%</span>}
+              </div>
+              {x.pct !== null && <Bar100 value={x.pct} color={x.verdict === "done" ? C.emerald : x.verdict === "watch" ? C.amber : x.verdict === "good" ? C.sky : C.slate} className="mt-2 h-1.5" />}
+              <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{x.text}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function ViewToggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex rounded-lg border p-0.5 text-[11px] font-semibold">
+      {options.map(([v, label]) => (
+        <button key={v} type="button" onClick={() => onChange(v)}
+          className={cn("rounded-md px-2.5 py-1 transition", value === v ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Block progress: sold share per block as bars (like development progress) or a table, with a toggle. */
+function BlockPanel({ blocks, sellThrough }: { blocks: BlockRow[]; sellThrough: number }) {
+  const [view, setView] = useState<"bar" | "table">("bar");
+  const tone = (b: BlockRow, i: number) => b.color || [C.indigo, C.teal, C.violet, C.sky, C.amber, C.rose][i % 6];
+  const tot = blocks.reduce((a, b) => ({ plots: a.plots + n0(b.plots || b.planned_plots), sold: a.sold + n0(b.sold), avail: a.avail + n0(b.available),
+    held: a.held + n0(b.held), stock: a.stock + n0(b.stock_value), kanal: a.kanal + n0(b.area_kanal) }), { plots: 0, sold: 0, avail: 0, held: 0, stock: 0, kanal: 0 });
+  return (
+    <Panel title="Block progress" sub={`Sold share per block · ${sellThrough.toFixed(0)}% sold overall`} icon={Building2}
+      action={blocks.length ? <ViewToggle value={view} options={[["bar", "Bars"], ["table", "Table"]]} onChange={setView} /> : undefined}>
+      {!blocks.length ? <p className="text-sm text-muted-foreground">No blocks yet.</p> : view === "bar" ? (
+        <ul className="space-y-3.5">
+          {blocks.map((b, i) => {
+            const p = pct(n0(b.sold), n0(b.plots));
+            return (
+              <li key={b.name}>
+                <Link to={`/re/d/re-plot?block=${encodeURIComponent(b.name)}`} className="group block">
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate font-medium group-hover:text-primary">{b.block_name}
+                      <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">{b.block_type} · {num(b.area_kanal)} K</span></span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      <b className="text-foreground">{num(b.sold)}</b>/{num(b.plots || b.planned_plots)} sold · {num(b.available)} avail · <b className="text-foreground">{p.toFixed(0)}%</b>
+                    </span>
+                  </div>
+                  <Bar100 value={p} color={tone(b, i)} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="-mx-1 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-left text-[11px] text-muted-foreground">
+              <tr className="border-b"><th className="px-1 py-1.5">Block</th><th className="px-1 text-right">Kanal</th><th className="px-1 text-right">Plots</th>
+                <th className="px-1 text-right">Sold</th><th className="px-1 text-right">Avail</th><th className="px-1 text-right">Hold</th><th className="px-1 text-right">Stock</th><th className="px-1 text-right">Sold %</th></tr>
+            </thead>
+            <tbody>
+              {blocks.map((b, i) => (
+                <tr key={b.name} className="border-b last:border-0 hover:bg-muted/40">
+                  <td className="px-1 py-1.5 whitespace-nowrap">
+                    <Link to={`/re/d/re-plot?block=${encodeURIComponent(b.name)}`} className="font-medium hover:text-primary hover:underline">
+                      <span className="mr-1.5 inline-block size-2 rounded-sm align-middle" style={{ background: tone(b, i) }} />{b.block_name}</Link>
+                    <span className="ml-1 text-[10px] text-muted-foreground">{b.block_type}</span>
+                  </td>
+                  <td className="px-1 text-right tabular-nums">{num(b.area_kanal)}</td>
+                  <td className="px-1 text-right tabular-nums">{num(b.plots || b.planned_plots)}</td>
+                  <td className="px-1 text-right tabular-nums">{num(b.sold)}</td>
+                  <td className="px-1 text-right tabular-nums">{num(b.available)}</td>
+                  <td className="px-1 text-right tabular-nums">{num(b.held)}</td>
+                  <td className="px-1 text-right tabular-nums">{money(b.stock_value, { compact: true })}</td>
+                  <td className="px-1 text-right font-semibold tabular-nums">{pct(n0(b.sold), n0(b.plots)).toFixed(0)}%</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="font-semibold">
+              <tr className="border-t-2"><td className="px-1 py-1.5">Total</td><td className="px-1 text-right tabular-nums">{num(tot.kanal)}</td><td className="px-1 text-right tabular-nums">{num(tot.plots)}</td>
+                <td className="px-1 text-right tabular-nums">{num(tot.sold)}</td><td className="px-1 text-right tabular-nums">{num(tot.avail)}</td><td className="px-1 text-right tabular-nums">{num(tot.held)}</td>
+                <td className="px-1 text-right tabular-nums">{money(tot.stock, { compact: true })}</td><td className="px-1 text-right tabular-nums">{pct(tot.sold, tot.plots).toFixed(0)}%</td></tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/** Land use: the scheme's land-use plan as a table (category, label, %, kanal, details) or a bar chart, with a toggle. */
+function LandUsePanel({ rows, total, planned }: { rows: LandUse[]; total: number; planned: number }) {
+  const [view, setView] = useState<"table" | "chart">("table");
+  const area = rows.reduce((a, r) => a + n0(r.area_kanal), 0);
+  const toggle = (
+    <div className="flex rounded-lg border p-0.5 text-[11px] font-semibold">
+      {(["table", "chart"] as const).map((v) => (
+        <button key={v} type="button" onClick={() => setView(v)}
+          className={cn("rounded-md px-2.5 py-1 capitalize transition", view === v ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}>
+          {v === "table" ? "Table" : "Bar chart"}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <Panel title="Land use" sub={`${num(planned || area)} kanal planned · ${rows.length} uses`} icon={LandPlot} action={rows.length ? toggle : undefined}>
+      {!rows.length ? <p className="text-sm text-muted-foreground">No land-use plan yet.</p> : view === "table" ? (
+        <div className="-mx-1 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-left text-[11px] text-muted-foreground">
+              <tr className="border-b"><th className="px-1 py-1.5">Category</th><th className="px-1">Label</th><th className="px-1 text-right">%</th><th className="px-1 text-right">Kanal</th><th className="px-1">Details</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={`${r.label}-${i}`} className="border-b last:border-0 hover:bg-muted/40">
+                  <td className="px-1 py-1.5 whitespace-nowrap"><span className="mr-1.5 inline-block size-2 rounded-sm align-middle" style={{ background: LAND[i % LAND.length] }} />{r.category}</td>
+                  <td className="px-1 whitespace-nowrap font-medium">{r.label}</td>
+                  <td className="px-1 text-right tabular-nums font-semibold">{n0(r.percent).toFixed(2)}%</td>
+                  <td className="px-1 text-right tabular-nums">{num(r.area_kanal)}</td>
+                  <td className="max-w-[180px] truncate px-1 text-muted-foreground" title={r.details ?? ""}>{r.details || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="font-semibold">
+              <tr className="border-t-2"><td className="px-1 py-1.5" colSpan={2}>Total</td><td className={cn("px-1 text-right tabular-nums", Math.abs(total - 100) > 0.01 && "text-rose-600")}>{total.toFixed(2)}%</td><td className="px-1 text-right tabular-nums">{num(area)}</td><td /></tr>
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <div style={{ height: Math.max(180, rows.length * 30) }}>
+          <ResponsiveContainer>
+            <BarChart data={rows.map((r) => ({ name: r.label, kanal: n0(r.area_kanal), pct: n0(r.percent) }))} layout="vertical" margin={{ top: 0, right: 44, left: 4, bottom: 0 }}>
+              <XAxis type="number" hide />
+              <YAxis type="category" dataKey="name" width={118} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+              <Tooltip formatter={(v: number, _n, p) => [`${num(v)} kanal · ${(p.payload as { pct: number }).pct.toFixed(2)}%`, "Area"]} cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }} />
+              <Bar dataKey="kanal" radius={[0, 6, 6, 0]} maxBarSize={18}>
+                {rows.map((_, i) => <Cell key={i} fill={LAND[i % LAND.length]} />)}
+                <LabelList dataKey="pct" position="right" formatter={(v: number) => `${v.toFixed(1)}%`} style={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </Panel>
   );
 }
 

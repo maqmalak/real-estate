@@ -574,6 +574,7 @@ export const ENHANCERS: Record<string, Enhancer> = {
     extend: extend(() => ({
       listHeaderExtra: <ProjectCards />,
       insights: (ctx: ExtraContext) => (ctx.isNew ? null : <ProjectProfile project={ctx.name} />),
+      insightsSections: { figures: false, tables: false, related: false },  // the scheme profile covers them
       tabPanels: { Details: {
         after: (ctx: ExtraContext) => <LocationCapture mode="point" values={ctx.values} patch={ctx.patch} readOnly={ctx.readOnly} latField="centre_lat" lngField="centre_lng" title="Scheme centre (map default view)" />,
       } },

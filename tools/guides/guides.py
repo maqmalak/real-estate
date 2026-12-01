@@ -128,7 +128,7 @@ GUIDES = [
 		"who": "Land Manager (khasras, deals, payments), Admin / Accounts Manager (approvals), Accounts (payments, ledger).",
 		"sections": [
 			{"title": "The land bank", "steps": [
-				"**Land Acquisition → Land Overview** shows Kanal acquired against the target, paid and payable to sellers and the average cost per Kanal.",
+				"**Land Acquisition → Land Overview** shows how much of the project's land is acquired (and every khasra: acquired, in process, not started), paid and payable to sellers and the average cost per Kanal.",
 				"The map colours every khasra by stage; the acquired khasras are exactly the project boundary. Phase 2 khasras are still in the pipeline.",
 				"Highlights call out overdue owners, disputes and their hearings, and land settled with plots.",
 			], "shots": [("land", "Land Overview — land bank, highlights and the khasra map.")]},

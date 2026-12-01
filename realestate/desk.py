@@ -89,6 +89,7 @@ def setup_desk():
 	_sidebar()
 	_desktop_icon()
 	society_workspace()
+	land_workspace()
 
 
 def _workspace():
@@ -389,4 +390,134 @@ def society_workspace():
 	icon.flags.ignore_permissions = True
 	icon.flags.ignore_links = True
 	icon.save()
+	frappe.db.commit()
+
+
+# ---------------------------------------------------------------- Land Acquisition workspace (desk /desk → Land Acquisition)
+LAND_IN_PROCESS = ["Under Negotiation", "Due Diligence", "Token Paid", "Agreement Signed", "Payment in Progress"]
+LAND_ACQUIRED = ["Registry / Mutation Done", "Possession Taken", "Acquired"]
+LAND_CARDS = [
+	("Khasras in Process", "RE Land Parcel", "Count", None, [["RE Land Parcel", "stage", "in", LAND_IN_PROCESS]], None, "#f59e0b"),
+	("Khasras Acquired", "RE Land Parcel", "Count", None, [["RE Land Parcel", "stage", "in", LAND_ACQUIRED]], None, "#16a34a"),
+	("Land Deals Awaiting Approval", "RE Land Deal", "Count", None, [["RE Land Deal", "workflow_state", "=", "Pending Approval"]], None, "#8b5cf6"),
+	("Land Payable to Sellers (PKR)", "RE Land Deal", "Sum", "balance_amount", [["RE Land Deal", "status", "not in", ["Cancelled", "Closed"]]], None, "#dc2626"),
+	("Paid to Sellers This Month (PKR)", "RE Land Payment", "Sum", "amount",
+	 [["RE Land Payment", "docstatus", "=", 1], ["RE Land Payment", "posting_date", "Timespan", "this month"]], None, "#0f766e"),
+	("Open Land Court Cases", "RE Land Case", "Count", None, [["RE Land Case", "status", "in", ["Pending", "Under Hearing", "Stay Order"]]], None, "#b91c1c"),
+]
+LAND_CHARTS = [
+	("RE Seller Payments", "RE Land Payment", "Sum", "Bar", {"based_on": "posting_date", "value_based_on": "amount", "timespan": "Last Year",
+		"time_interval": "Monthly", "timeseries": 1, "filters_json": json.dumps([["RE Land Payment", "docstatus", "=", 1]])}),
+	("RE Khasras by Stage", "RE Land Parcel", "Group By", "Pie", {"group_by_based_on": "stage"}),
+	("RE Land Deals by Status", "RE Land Deal", "Group By", "Donut", {"group_by_based_on": "status"}),
+	("RE Land Deals by Approval", "RE Land Deal", "Group By", "Bar", {"group_by_based_on": "workflow_state"}),
+]
+LAND_REPORTS = ["Land Purchase Status", "Land Acquisition by Stage", "Seller Payments Due", "Seller Payment Schedule", "Payments by Seller",
+				"Land Owner Ledger", "Land Owners Trial Balance", "Land Payables Aging", "Land Cost per Kanal", "Land Cost Cash vs Plots",
+				"Transfer Cost Summary", "Plots Adjusted Against Land", "Pending Registry and Mutation", "Land Title Register", "Litigation Register"]
+
+
+def _upsert(doctype: str, name: str, values: dict):
+	doc = frappe.get_doc(doctype, name) if frappe.db.exists(doctype, name) else frappe.new_doc(doctype)
+	doc.update(values)
+	if doc.is_new():
+		doc.name = name
+	doc.flags.ignore_permissions = True
+	doc.flags.ignore_links = True
+	return doc
+
+
+def land_workspace():
+	"""Desk workspace + sidebar + desktop icon for land acquisition: khasras and owners, deals and approvals, seller payments
+	and plot adjustments, due diligence and court cases, transfer costs and the land reports (all on the desk at /desk)."""
+	for label, doctype, fn, field, filters, dyn, colour in LAND_CARDS:
+		_upsert("Number Card", label, {"label": label, "type": "Document Type", "document_type": doctype, "function": fn,
+									   "aggregate_function_based_on": field, "filters_json": json.dumps(filters),
+									   "dynamic_filters_json": json.dumps(dyn) if dyn else None, "is_public": 1, "color": colour,
+									   "show_full_number": 1, "currency": "PKR" if fn == "Sum" else None, "module": "RE Land"}).save()
+	for name, doctype, chart_type, kind, extra in LAND_CHARTS:
+		doc = _upsert("Dashboard Chart", name, {"chart_name": name, "chart_type": chart_type, "document_type": doctype, "type": kind,
+												"is_public": 1, "filters_json": "[]", "module": "RE Land", "number_of_groups": 0, **extra})
+		if chart_type == "Group By":
+			doc.group_by_type = "Count"
+		doc.save()
+
+	shortcuts = [
+		("Land Overview (app)", "URL", "/re/land", "#0f766e"), ("Khasras", "DocType", "RE Land Parcel", "#16a34a"),
+		("Land Owners", "DocType", "RE Land Owner", "#0ea5e9"), ("Land Deals", "DocType", "RE Land Deal", "#8b5cf6"),
+		("Seller Payments", "DocType", "RE Land Payment", "#0f766e"), ("Plot Adjustments", "DocType", "RE Plot Adjustment", "#6366f1"),
+		("Court Cases", "DocType", "RE Land Case", "#dc2626"), ("Transfer Cost Rates", "DocType", "RE Transfer Cost Rate", "#64748b"),
+		("Land Purchase Status", "Report", "Land Purchase Status", "#f59e0b"), ("Seller Payments Due", "Report", "Seller Payments Due", "#ea580c"),
+		("Land Payables Aging", "Report", "Land Payables Aging", "#b91c1c"), ("Land Title Register", "Report", "Land Title Register", "#0ea5e9"),
+	]
+	cards = [
+		("Khasras & Owners", [("RE Land Parcel", "DocType"), ("RE Land Owner", "DocType"), ("Supplier", "DocType")]),
+		("Deals & Approvals", [("RE Land Deal", "DocType"), ("RE Land Deal Revision", "DocType"), ("RE Transfer Cost Rate", "DocType")]),
+		("Payments & Adjustments", [("RE Land Payment", "DocType"), ("RE Plot Adjustment", "DocType"), ("Purchase Invoice", "DocType"),
+									("Payment Entry", "DocType"), ("Journal Entry", "DocType")]),
+		("Due Diligence & Cases", [("RE Land Case", "DocType"), ("RE Vault Document", "DocType"), ("RE Generated Document", "DocType")]),
+		("Purchase & Payables", [(r, "Report") for r in LAND_REPORTS[:8]]),
+		("Cost, Title & Legal", [(r, "Report") for r in LAND_REPORTS[8:]]),
+	]
+	content = [{"id": "lh", "type": "header", "data": {"text": "<span class=\"h4\"><b>Land Acquisition</b></span>", "col": 12}}]
+	content += [{"id": f"lnc{i}", "type": "number_card", "data": {"number_card_name": c[0], "col": 4}} for i, c in enumerate(LAND_CARDS)]
+	content += [{"id": f"lsc{i}", "type": "shortcut", "data": {"shortcut_name": s[0], "col": 3}} for i, s in enumerate(shortcuts)]
+	content += [{"id": f"lch{i}", "type": "chart", "data": {"chart_name": c[0], "col": 12 if i == 0 else 6}} for i, c in enumerate(LAND_CHARTS)]
+	content += [{"id": f"lcd{i}", "type": "card", "data": {"card_name": c[0], "col": 4}} for i, c in enumerate(cards)]
+
+	ws = _upsert("Workspace", "Land Acquisition", {"label": "Land Acquisition", "title": "Land Acquisition", "module": "RE Land", "icon": "map",
+												   "public": 1, "app": "realestate", "content": json.dumps(content), "type": "Workspace"})
+	ws.shortcuts, ws.links, ws.number_cards, ws.charts = [], [], [], []
+	for label, kind, target, colour in shortcuts:
+		row = {"label": label, "type": kind, "color": colour}
+		row["url" if kind == "URL" else "link_to"] = target
+		if target == "RE Land Deal":
+			row["stats_filter"] = json.dumps([["RE Land Deal", "workflow_state", "=", "Pending Approval"]])
+		if target == "RE Land Parcel":
+			row["stats_filter"] = json.dumps([["RE Land Parcel", "stage", "in", LAND_IN_PROCESS]])
+		ws.append("shortcuts", row)
+	for c in LAND_CARDS:
+		ws.append("number_cards", {"number_card_name": c[0], "label": c[0]})
+	for c in LAND_CHARTS:
+		ws.append("charts", {"chart_name": c[0], "label": c[0]})
+	for card, links in cards:
+		ws.append("links", {"type": "Card Break", "label": card, "link_count": len(links)})
+		for target, kind in links:
+			ws.append("links", {"type": "Link", "label": target.replace("RE ", ""), "link_type": kind, "link_to": target,
+								"is_query_report": 1 if kind == "Report" else 0, "onboard": 0})
+	ws.save()
+
+	items = [
+		("Link", "Home", "Workspace", "Land Acquisition", "map"),
+		("Link", "Land Overview (app)", "URL", "/re/land", "layout-dashboard"),
+		("Section Break", "Khasras & Owners", None, None, "map-pinned"),
+		("Link", "Khasras", "DocType", "RE Land Parcel", "map-pinned"),
+		("Link", "Land Owners", "DocType", "RE Land Owner", "user-square"),
+		("Section Break", "Deals & Payments", None, None, "scroll-text"),
+		("Link", "Land Deals", "DocType", "RE Land Deal", "scroll-text"),
+		("Link", "Seller Payments", "DocType", "RE Land Payment", "wallet"),
+		("Link", "Plot Adjustments", "DocType", "RE Plot Adjustment", "combine"),
+		("Link", "Deal Revisions", "DocType", "RE Land Deal Revision", "history"),
+		("Section Break", "Legal & Setup", None, None, "gavel"),
+		("Link", "Court Cases", "DocType", "RE Land Case", "gavel"),
+		("Link", "Transfer Cost Rates", "DocType", "RE Transfer Cost Rate", "badge-percent"),
+		("Link", "Land Settings", "DocType", "RE Settings", "settings"),
+		("Section Break", "Reports", None, None, "sheet"),
+	] + [("Link", r, "Report", r, "") for r in LAND_REPORTS]
+	sb = _upsert("Workspace Sidebar", "Land Acquisition", {"title": "Land Acquisition", "header_icon": "map", "app": "realestate", "module": "RE Land"})
+	sb.items = []
+	in_section = False
+	for kind, label, link_type, target, icon in items:
+		if kind == "Section Break":
+			in_section = True
+			sb.append("items", {"type": kind, "label": label, "icon": icon, "indent": 1, "collapsible": 1})
+			continue
+		row = {"type": "Link", "label": label, "link_type": link_type, "icon": icon, "child": int(in_section)}
+		row["url" if link_type == "URL" else "link_to"] = target
+		sb.append("items", row)
+	sb.save()
+
+	_upsert("Desktop Icon", "Land Acquisition", {"label": "Land Acquisition", "icon_type": "Link", "link_type": "Workspace Sidebar",
+												 "link_to": "Land Acquisition", "app": "realestate", "icon": "map", "hidden": 0, "standard": 0,
+												 "bg_color": "blue"}).save()
 	frappe.db.commit()

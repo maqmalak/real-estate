@@ -167,7 +167,7 @@ export function InsightsTab({ config, ctx, values, rows, onOpen }: {
         <div className="rounded-3xl border border-dashed p-5 text-sm text-muted-foreground"><Sparkles className="mb-2 size-5 text-primary" />The record's fields are on the next tab.</div>
       )}
 
-      {figures.length > 0 && (
+      {figures.length > 0 && config.insightsSections?.figures !== false && (
         <Section icon={Sparkles} title="Key figures" tone={0}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {figures.map((f, i) => <FigureCard key={f.fieldname} f={f} value={Number(values[f.fieldname] ?? 0)} i={i} />)}
@@ -175,7 +175,7 @@ export function InsightsTab({ config, ctx, values, rows, onOpen }: {
         </Section>
       )}
 
-      {tables.length > 0 && (
+      {tables.length > 0 && config.insightsSections?.tables !== false && (
         <Section icon={ListOrdered} title="Tables in this record" tone={2}>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {tables.map((t, i) => (
@@ -195,6 +195,7 @@ export function InsightsTab({ config, ctx, values, rows, onOpen }: {
         </Section>
       )}
 
+      {config.insightsSections?.related !== false && (
       <Section icon={Link2} title="Related records" tone={1} right={groups.length > 0 && (
         <button type="button" onClick={() => onOpen("Connections")} className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition hover:border-primary/40 hover:text-primary">All connections<ArrowRight className="size-3.5" /></button>
       )}>
@@ -228,6 +229,7 @@ export function InsightsTab({ config, ctx, values, rows, onOpen }: {
           </div>
         )}
       </Section>
+      )}
     </div>
   );
 }

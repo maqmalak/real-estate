@@ -509,10 +509,27 @@ def project_profile(project: str) -> dict:
 		works = _sql("""select name, project_name, status, percent_complete, expected_end_date from `tabProject`
 			where re_project=%s order by status='Completed', modified desc limit 8""", project)
 	n_feat = sum(f.n for f in features)
+	# land acquisition for this scheme (khasras of the project; deals' payable to sellers)
+	from realestate.land import marla_sqft
+
+	ms = marla_sqft()
+	parcels = _sql("select stage, area_sqft from `tabRE Land Parcel` where project=%s", project)
+	kanal = lambda sq: (sq or 0) / (ms * 20)  # noqa: E731
+	land_acq = {
+		"khasras": len(parcels),
+		"total_kanal": round(sum(kanal(x.area_sqft) for x in parcels), 2),
+		"acquired_kanal": round(sum(kanal(x.area_sqft) for x in parcels if x.stage in ("Registry / Mutation Done", "Possession Taken", "Acquired")), 2),
+		"process_kanal": round(sum(kanal(x.area_sqft) for x in parcels if x.stage in ("Under Negotiation", "Due Diligence", "Token Paid",
+																					   "Agreement Signed", "Payment in Progress")), 2),
+		"disputed": sum(1 for x in parcels if x.stage == "Disputed"),
+		"payable": frappe.db.sql("""select coalesce(sum(balance_amount), 0) from `tabRE Land Deal` where project=%s
+			and status not in ('Cancelled', 'Closed')""", project)[0][0] if frappe.db.has_column("RE Land Deal", "project") else 0,
+	}
 	return {
+		"land": land_acq,
 		"project": {"name": p.name, "project_name": p.project_name, "location": p.location, "company": p.company,
 					"total_area_kanal": p.total_area_kanal, "boundary_area_kanal": p.boundary_area_kanal,
-					"land_use": [{"category": r.category, "label": r.label, "percent": r.percent, "area_kanal": r.area_kanal} for r in p.land_use]},
+					"land_use": [{"category": r.category, "label": r.label, "percent": r.percent, "area_kanal": r.area_kanal, "details": r.get("details")} for r in p.land_use]},
 		"plots": plots, "blocks": blocks, "sales": sales, "months": months, "features": features, "works": works,
 		"development_pct": (sum(f.pct * f.n for f in features) / n_feat) if n_feat else None,
 		"scope": scope.info(),

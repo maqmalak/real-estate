@@ -503,3 +503,42 @@ export function useLegendToggle() {
       els.map((el, i) => cloneElement(el, { key: el.key ?? String(el.props.dataKey ?? i), hide: hidden.has(String(el.props.dataKey)) })),
   };
 }
+
+
+/** Compact summary tile: icon, label and value on one line, one line below, and an optional thin bar — a single
+ *  progress value or coloured segments ({value, color} in % of the whole). */
+export function MiniKpi({ icon: Icon, label, value, sub, color = C.teal, progress, segments, to, alert, title, stack }: {
+  icon: LucideIcon; label: string; value: string; sub?: ReactNode; color?: string; progress?: number;
+  segments?: { value: number; color: string; title?: string }[]; to?: string; alert?: boolean; title?: string;
+  /** long value: put it on its own line under the label instead of beside it */
+  stack?: boolean;
+}) {
+  const body = (
+    <div title={title} className="flex h-full items-center gap-3 rounded-xl border bg-card px-3.5 py-2.5 shadow-sm transition hover:shadow-md">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg text-white shadow" style={{ background: color }}><Icon className="size-4" /></span>
+      <div className="min-w-0 flex-1">
+        {stack ? (
+          <>
+            <span className="block truncate text-[11px] font-medium text-muted-foreground">{label}</span>
+            <span className="block truncate text-base font-bold leading-tight tabular-nums">{value}</span>
+          </>
+        ) : (
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-[11px] font-medium text-muted-foreground">{label}</span>
+            <span className="whitespace-nowrap text-base font-bold tabular-nums">{value}</span>
+          </div>
+        )}
+        {sub && <p className={cn("truncate text-[11px]", alert ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>{sub}</p>}
+        {segments ? (
+          <div className="mt-1 flex h-1 overflow-hidden rounded-full bg-muted">
+            {segments.map((g, i) => <div key={i} title={g.title} style={{ width: `${Math.max(0, Math.min(100, g.value))}%`, background: g.color }} />)}
+          </div>
+        ) : progress !== undefined && (
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, progress))}%`, background: color }} /></div>
+        )}
+      </div>
+    </div>
+  );
+  return to ? <Link to={to} className="block">{body}</Link> : body;
+}
+

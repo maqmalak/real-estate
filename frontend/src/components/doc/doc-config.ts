@@ -154,6 +154,8 @@ export interface DocConfig {
   insights?: (ctx: ExtraContext) => ReactNode;
   /** false: no Insights tab on this DocType's form. */
   insightsTab?: boolean;
+  /** Hide the generic Insights sections (key figures, tables in this record, related records) when `insights` says it all. */
+  insightsSections?: { figures?: boolean; tables?: boolean; related?: boolean };
   /** Panels inside a form tab (keyed by tab label): `before` the tab's fields, `after` its child tables. */
   tabPanels?: Record<string, { before?: (ctx: ExtraContext) => ReactNode; after?: (ctx: ExtraContext) => ReactNode }>;
   /** "Connections" tab listing linked documents (server: mm_core.connections.get_connections). On by default;

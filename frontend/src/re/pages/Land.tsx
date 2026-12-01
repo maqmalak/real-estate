@@ -1,5 +1,5 @@
 /**
- * Land acquisition (/re/land): land bank KPIs (Kanal acquired / targeted, paid / payable to sellers, cost per Kanal),
+ * Land acquisition (/re/land): land bank KPIs (project land acquired + all khasras by state, paid / payable to sellers, cost per Kanal),
  * khasras on the map by stage, the acquisition pipeline as a board (drag a khasra to move it) or a list, alerts (overdue
  * owners, maturing dues, hearings, registry deadlines, plots planned on land not yet acquired) and the deals.
  * Server: realestate.land_api.overview.
@@ -11,7 +11,7 @@ import { useState, type DragEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { C, DataTable, Highlights, KpiCard, type Highlight } from "@/re/components/analytics/kit";
+import { C, DataTable, Highlights, type Highlight, MiniKpi } from "@/re/components/analytics/kit";
 import { LandMap } from "@/re/components/land/LandMap";
 import { ParcelSheet } from "@/re/components/land/ParcelSheet";
 import { Panel } from "@/re/components/record/ProjectProfile";
@@ -97,7 +97,13 @@ export function LandPage() {
   const header = <LandHeader active="/re/land" title="Land acquisition" sub="Khasra-wise land purchase — land bank, acquisition pipeline, sellers and the map" />;
   if (isLoading || !d) return <div className="space-y-5 p-4 sm:p-6">{header}<div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div><Skeleton className="h-[460px] rounded-2xl" /></div>;
 
-  const pctAcq = d.target_kanal ? (d.acquired_kanal * 100) / d.target_kanal : 0;
+  // the project's own land (planned area) vs every khasra on record (the extra beyond it is the next phase)
+  const projectNeed = d.project_kanal || d.target_kanal;
+  const projPct = projectNeed ? Math.min(100, (d.acquired_kanal * 100) / projectNeed) : 0;
+  const projectDone = Boolean(projectNeed) && d.acquired_kanal + 0.01 >= projectNeed;
+  const otherKanal = Math.max(d.total_kanal - d.acquired_kanal - d.process_kanal, 0);
+  const pctOf = (k: number) => (d.total_kanal ? (k * 100) / d.total_kanal : 0);
+  const tgtPct = pctOf(d.acquired_kanal);  // acquired share of every khasra targeted
   const payable = d.money.net_due;
   const paidPct = payable ? ((d.money.paid + d.money.adjusted) * 100) / payable : 0;
 
@@ -126,14 +132,18 @@ export function LandPage() {
   return (
     <div className="space-y-5 p-4 sm:p-6">
       {header}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={LandPlot} label="Kanal acquired / targeted" value={`${kanal(d.acquired_kanal)} / ${kanal(d.target_kanal)}`}
-          sub={d.acquired_kanal + 0.01 >= d.project_kanal ? `Project land ${kanal(d.project_kanal)} fully acquired · ${kanal(d.target_kanal - d.acquired_kanal)} more in the pipeline` : `${pctAcq.toFixed(1)}% acquired · ${kanal(d.process_kanal)} in process`}
-          progress={pctAcq} color={C.emerald} />
-        <KpiCard icon={Coins} label="Paid to sellers" value={money(d.money.paid + d.money.adjusted, { compact: true })}
-          sub={`of ${money(payable, { compact: true })} payable · ${paidPct.toFixed(0)}%${d.money.adjusted ? ` · ${money(d.money.adjusted, { compact: true })} in plots` : ""}`} progress={paidPct} color={C.sky} to="/re/land/payments" />
-        <KpiCard icon={Wallet} label="Balance owed to sellers" value={money(d.money.balance, { compact: true })} sub={d.overdue.length ? `${d.overdue.length} owners overdue` : "Nothing overdue"} color={d.overdue.length ? C.rose : C.amber} to="/re/land/payments" />
-        <KpiCard icon={Ruler} label="Average cost" value={`${money(d.money.per_kanal, { compact: true })} / Kanal`} sub={`${money(d.money.per_marla)} per marla · ${d.deals.length} deals`} color={C.violet} />
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        <MiniKpi icon={LandPlot} label="Acquired / target" value={`${kanal(d.acquired_kanal)} / ${kanal(d.total_kanal)} · ${tgtPct.toFixed(0)}%`} stack
+          sub={`${projectDone ? `Project land ${kanal(projectNeed)} fully acquired ✓` : `Project land ${projPct.toFixed(0)}% acquired`} · ${kanal(d.process_kanal)} in process`}
+          color={projectDone ? C.emerald : C.amber}
+          title={`All khasras ${kanal(d.total_kanal)}: ${kanal(d.acquired_kanal)} acquired · ${kanal(d.process_kanal)} in process · ${kanal(otherKanal)} not started / disputed`}
+          segments={[{ value: pctOf(d.acquired_kanal), color: C.emerald, title: "Acquired" }, { value: pctOf(d.process_kanal), color: C.amber, title: "In process" },
+            { value: pctOf(otherKanal), color: C.slate, title: "Not started / disputed" }]} />
+        <MiniKpi icon={Coins} label="Paid to sellers" value={money(d.money.paid + d.money.adjusted, { compact: true })}
+          sub={`${paidPct.toFixed(0)}% of ${money(payable, { compact: true })}${d.money.adjusted ? ` · ${money(d.money.adjusted, { compact: true })} plots` : ""}`} progress={paidPct} color={C.sky} to="/re/land/payments" />
+        <MiniKpi icon={Wallet} label="Owed to sellers" value={money(d.money.balance, { compact: true })} sub={d.overdue.length ? `${d.overdue.length} owners overdue` : "Nothing overdue"}
+          alert={d.overdue.length > 0} color={d.overdue.length ? C.rose : C.amber} to="/re/land/payments" />
+        <MiniKpi icon={Ruler} label="Avg cost" value={`${money(d.money.per_kanal, { compact: true })} / K`} sub={`${money(d.money.per_marla)} per marla · ${d.deals.length} deals`} color={C.violet} />
       </div>
 
       <Highlights items={insights(d)} />

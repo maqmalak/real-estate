@@ -122,7 +122,7 @@ export const APPS: AppTile[] = [
     description: "Plot inventory with filters, bookings with installment plans posted to ERPNext Sales Invoices.",
     colorClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400", features: ["Plot cards & table", "Bookings & schedules", "Payment plans", "Allotment letters"] },
   { id: "re-land", label: "Land Overview", tagline: "Land bank · Map", group: "Land Acquisition", icon: Gauge, to: "/re/land", apps: ["realestate"], roles: LAND_TILE_ROLES,
-    description: "Kanal acquired against the target, paid and owed to sellers, average cost, highlights and the khasra map by acquisition stage.",
+    description: "Project land acquired (and every khasra by state), paid and owed to sellers, average cost, highlights and the khasra map by acquisition stage.",
     colorClass: "bg-lime-500/10 text-lime-700 dark:text-lime-400", features: ["Land bank", "Khasra map", "Overdue owners", "Average cost"] },
   { id: "re-land-parcels", label: "Khasras", tagline: "Fard · Co-owners", group: "Land Acquisition", icon: LandPlot, to: "/re/d/re-land-parcel", apps: ["realestate"], roles: LAND_TILE_ROLES,
     description: "Every khasra with mauza, khewat, khatooni, area and co-owner shares, moved through the acquisition pipeline.",
