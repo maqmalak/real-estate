@@ -62,6 +62,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
       url={frappeUrl}
       enableSocket={socketEnabled}
       socketPort={socketPort}
+      // production page (www/re_app.html) knows the site: its Socket.IO namespace
+      siteName={(typeof window !== "undefined" && (window as unknown as { re_site?: string }).re_site) || undefined}
       swrConfig={SWR_CONFIG}
     >
       <AuthProvider>

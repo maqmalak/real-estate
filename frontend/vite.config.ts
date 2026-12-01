@@ -23,7 +23,7 @@ const ownHostname = (): Plugin => ({
 });
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // loadEnv is required so server.proxy sees .env values (process.env alone
   // does not pick up VITE_* from .env inside vite.config).
   const env = loadEnv(mode, process.cwd(), "");
@@ -44,6 +44,8 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
+    // production: built into the Frappe app and served from /assets/realestate/frontend/ (www/re_app.html is the page)
+    base: command === "build" ? "/assets/realestate/frontend/" : "/",
     plugins: [react(), ownHostname()],
     resolve: {
       alias: {
@@ -73,7 +75,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: "dist",
+      outDir: "../realestate/public/frontend",
+      emptyOutDir: true,
+      chunkSizeWarningLimit: 2500,
       sourcemap: false,
       rollupOptions: {
         output: {

@@ -15,3 +15,7 @@ tools/videos/out/
 docs/fsd/videos/
 tools/docs-book/out/
 realestate/public/downloads/
+
+# production React build (npm run build → Frappe serves it at /re …)
+realestate/public/frontend/
+realestate/www/re_app.html

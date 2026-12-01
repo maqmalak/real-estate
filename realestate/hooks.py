@@ -129,3 +129,23 @@ export_python_type_annotations = True
 
 # React "Connections" tab: add schema-discovered links (RE DocTypes have no desk dashboard definitions) — this site only
 override_whitelisted_methods = {"mm_core.connections.get_connections": "realestate.connections.get_connections"}
+
+
+# ---------------------------------------------------------------- production URLs (deploy/, React built into the app)
+# realestate.micromaxonline.uk/re   → the React app (www/re_app.html, built by `npm run build` in frontend/)
+# realestate.micromaxonline.uk/app  → the Frappe desk; /apps is a friendly alias for it
+# The React app also owns these top-level paths (its accounting, purchase, masters … screens): a reload or a shared
+# link to any of them opens the app too. /app, /api, /assets, /files, /login and the rest stay Frappe's.
+RE_APP_ROUTES = (
+	"re", "portal", "accounting", "purchase", "selling", "masters", "crm", "hr", "payroll", "import", "export", "analytics",
+	"reports", "inventory", "admin", "settings", "todos", "dashboard", "account", "support", "subcontracting", "quality",
+	"projects", "production", "pos", "hospital", "home", "education", "asset-management", "approvals",
+)
+website_route_rules = [r for p in RE_APP_ROUTES for r in (
+	{"from_route": f"/{p}", "to_route": "re_app"},
+	{"from_route": f"/{p}/<path:app_path>", "to_route": "re_app"},
+)]
+website_redirects = [
+	{"source": "/", "target": "/re", "redirect_http_status": 302},      # the bare domain opens the real-estate app
+	{"source": "/apps", "target": "/app", "redirect_http_status": 302},  # /apps → Frappe desk
+]

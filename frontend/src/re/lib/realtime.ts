@@ -6,7 +6,8 @@
 import { io, type Socket } from "socket.io-client";
 import { useEffect, useRef, useState } from "react";
 
-const SITE = (import.meta.env.VITE_FRAPPE_SITE as string | undefined) || "realestate";
+// production: the page Frappe serves sets window.re_site (www/re_app.html); dev: .env / the local site name
+const SITE = (window as unknown as { re_site?: string }).re_site || (import.meta.env.VITE_FRAPPE_SITE as string | undefined) || "realestate";
 let socket: Socket | null = null;
 
 function connect(): Socket {
