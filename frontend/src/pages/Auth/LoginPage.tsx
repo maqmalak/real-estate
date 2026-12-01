@@ -1,6 +1,6 @@
 import { useState, type FormEvent, useEffect } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { AlertCircle, ShieldCheck, RefreshCw } from "lucide-react";
+import { AlertCircle, Building2, ShieldCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,23 +11,34 @@ import { useAuth } from "@/hooks/useAuth";
 import { humanizeError } from "@/services/frappe";
 import { APPS } from "@/app/apps";
 
-const loginApps = APPS.filter((app) => !app.hideOnLogin);
+// Real-estate login: only this product's modules (real estate + land acquisition) — not the generic ERP apps
+// (POS, hospital, production …) the shared APPS list also carries.
+const LOGIN_GROUPS = new Set(["Real Estate", "Land Acquisition"]);
+const loginApps = APPS.filter((app) => !app.hideOnLogin && LOGIN_GROUPS.has(String(app.group)));
+// Names that would not fit inside a hexagon get a short form on the login page (the Desktop keeps the full names).
+const SHORT_LABEL: Record<string, string> = {
+  "Help & guides": "Help", "Zarmeen Gardens": "Dashboard", "Sellers & Payments": "Sellers", "Seller Payments": "Payments",
+  "Plot Adjustments": "Plot Adjust.", "Sales Operations": "Operations", "Development & Costs": "Development",
+  "Customer Care": "Customers", "Land Overview": "Land", "Due Diligence": "Diligence",
+};
 
-// Honeycomb layout: chunk into rows of 6 so odd rows can be offset half a
-// tile-width right, staggering the grid the way Hero.dc.html's mockup does.
-// A "logo" tile is spliced into the dead-center slot (row 1, col 2) so the
-// brand mark sits in the middle of the honeycomb instead of an app icon.
-const HEX_ROW_SIZE = 6;
-const LOGO_TILE_INDEX = HEX_ROW_SIZE + 2;
+// Honeycomb: pointy-top hexagons in rows of 8 / 7 / 8 (odd rows shifted half a tile), the brand tile in the centre of the
+// middle row — 22 real-estate modules + 1 brand tile fill it exactly; extra modules start a new 8-row.
 type LoginTile = (typeof loginApps)[number] | "logo";
-const loginTiles: LoginTile[] = [
-  ...loginApps.slice(0, LOGO_TILE_INDEX),
-  "logo",
-  ...loginApps.slice(LOGO_TILE_INDEX),
-];
-const HEX_ROWS = Array.from({ length: Math.ceil(loginTiles.length / HEX_ROW_SIZE) }, (_, i) =>
-  loginTiles.slice(i * HEX_ROW_SIZE, i * HEX_ROW_SIZE + HEX_ROW_SIZE),
-);
+function honeycomb(apps: typeof loginApps): LoginTile[][] {
+  const tiles: LoginTile[] = [...apps];
+  tiles.splice(Math.min(8 + 3, tiles.length), 0, "logo");
+  const rows: LoginTile[][] = [];
+  for (let i = 0, r = 0; i < tiles.length; r++) {
+    const size = r % 2 === 0 ? 8 : 7;
+    rows.push(tiles.slice(i, i + size));
+    i += size;
+  }
+  return rows;
+}
+const HEX_ROWS = honeycomb(loginApps);
+// The login tiles stay white in dark mode, so their icon squares use the light-mode colours (drop the dark: variants).
+const lightOnly = (cls?: string) => (cls ?? "").split(/\s+/).filter((c) => c && !c.startsWith("dark:")).join(" ");
 
 const FEATURES = [
   {
@@ -104,7 +115,35 @@ export function LoginPage() {
         @keyframes login-orb-b { 0%, 100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(-24px,26px,0) scale(0.94); } }
         .login-orb-a { animation: login-orb-a 12s ease-in-out infinite; }
         .login-orb-b { animation: login-orb-b 14s ease-in-out infinite; }
-        .hex-tile { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+        /* pointy-top honeycomb: --hw = tile width, height = width × 2/√3, rows overlap a quarter of the height */
+        .hex-comb { --hw: 78px; --gap: -0.5px; }
+        @media (min-width: 1280px) { .hex-comb { --hw: 90px; } }
+        @media (min-width: 1536px) { .hex-comb { --hw: 104px; } }
+        .hex-row { gap: var(--gap); }
+        .hex-row + .hex-row { margin-top: calc(var(--hw) * -0.2887 + var(--gap) * 0.866); }
+        .hex-row[data-odd] { margin-left: calc((var(--hw) + var(--gap)) / 2); }
+        .hex-cell { width: var(--hw); height: calc(var(--hw) * 1.1547); flex-shrink: 0;
+          clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+          background: #cbd5e1; padding: 1px; transition: transform .2s ease; }
+        .hex-cell:hover { transform: translateY(-3px); }
+        .hex-face { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+          clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+          background: linear-gradient(160deg, #ffffff 0%, #eef2f7 55%, #dfe5ee 100%); }
+        .hex-face--brand { background: linear-gradient(160deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%); }
+        .hex-cell:has(.hex-face--brand) { background: #0369a1; }
+        .hex-icon { width: calc(var(--hw) * 0.22); height: calc(var(--hw) * 0.22); }
+        .hex-label { max-width: 80%; text-align: center; font-size: calc(var(--hw) * 0.118); font-weight: 600; line-height: 1.15;
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .hex-face--brand .hex-label { white-space: normal; }
+        .hex-chip { width: calc(var(--hw) * 0.4); height: calc(var(--hw) * 0.4); }
+        /* dark (login only): white tiles on the dark page — coloured icon squares, dark labels; white brand tile with the logo */
+        .dark .hex-comb { --gap: -0.5px; }
+        /* same light-grey edges and tile gradient as the light theme (opaque, so the dark page never shows through) */
+        .dark .hex-cell { background: #cbd5e1; }
+        .dark .hex-face { background: linear-gradient(160deg, #ffffff 0%, #eef2f7 55%, #dfe5ee 100%); }
+        .dark .hex-cell:hover .hex-face { background: #ffffff; }
+        .dark .hex-cell--brand { background: #ffffff; }
+        .dark .hex-face--brand { background: #ffffff; box-shadow: inset 0 0 0 2px rgba(20,184,166,.35); }
       `}</style>
 
       {/* Ambient glow — same teal/indigo/amber palette used app-wide in dark mode. */}
@@ -201,8 +240,8 @@ export function LoginPage() {
           </span>
         </h2>
         <p className="mt-5 max-w-[440px] animate-fade-in text-[17px] leading-relaxed text-muted-foreground">
-          GPS society map, plot sales & installments, collections, society bills, CRM with WhatsApp, development costs, documents —
-          every step posted live to your ERPNext backend.
+          Land acquisition, GPS society map, plot sales & installments, collections, society bills, WhatsApp customer care,
+          development costs and documents — every step posted live to your ERPNext backend.
         </p>
 
         <div className="mt-6 flex animate-fade-in items-center gap-6">
@@ -224,43 +263,32 @@ export function LoginPage() {
         {/* Module grid — honeycomb of hexagonal tiles, one per APPS entry
             shown on the post-login Desktop page (minus anything that only
             makes sense once signed in, e.g. Account). */}
-        <div className="mt-8 animate-fade-in">
+        <div className="hex-comb mt-8 animate-fade-in">
           {HEX_ROWS.map((row, rowIndex) => (
-            <div
-              key={rowIndex}
-              className="flex gap-1"
-              style={{ marginTop: rowIndex === 0 ? 0 : -19, marginLeft: rowIndex % 2 === 1 ? 54 : 0 }}
-            >
+            <div key={rowIndex} className="hex-row flex" data-odd={rowIndex % 2 === 1 ? "" : undefined}>
               {row.map((tile) => {
                 if (tile === "logo") {
                   return (
-                    <div
-                      key="brand"
-                      title="Zarmeen Gardens"
-                      className="hex-tile flex h-24 w-[104px] shrink-0 flex-col items-center justify-center bg-white shadow-[0_0_0_1px_hsl(var(--primary)/0.35)]"
-                    >
-                      <Logo variant="mark" className="h-10 w-auto" />
+                    <div key="brand" title="Zarmeen Gardens" className="hex-cell hex-cell--brand">
+                      <div className="hex-face hex-face--brand">
+                        {/* light: blue tile with the scheme name; dark: white tile with the logo (as on the MicroMax login) */}
+                        <Building2 className="hex-icon text-white dark:hidden" strokeWidth={1.75} />
+                        <span className="hex-label text-white dark:hidden">Zarmeen<br />Gardens</span>
+                        <Logo variant="mark" className="hidden h-[42%] w-auto dark:block" />
+                      </div>
                     </div>
                   );
                 }
                 const app = tile;
                 const Icon = app.icon;
                 return (
-                  <div
-                    key={app.id}
-                    title={app.label}
-                    className="hex-tile flex h-24 w-[104px] shrink-0 flex-col items-center justify-center gap-1.5 border border-border bg-card transition-transform duration-200 hover:-translate-y-1 dark:border-white/10 dark:bg-white/5"
-                  >
-                    <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${app.colorClass}`}>
-                      <Icon className="h-4.5 w-4.5" />
-                    </span>
-                    <span
-                      className={`block w-full max-w-[120px] whitespace-normal break-words px-0.5 text-center font-medium leading-[1.15] text-foreground ${
-                        app.label.length > 9 ? "text-[10px]" : "text-[10px]"
-                      }`}
-                    >
-                      {app.label}
-                    </span>
+                  <div key={app.id} title={app.label} className="hex-cell">
+                    <div className="hex-face">
+                      {/* light: blue outline icon; dark: the module's coloured icon square */}
+                      <Icon className="hex-icon text-blue-600 dark:hidden" strokeWidth={1.75} />
+                      <span className={`hex-chip hidden items-center justify-center rounded-lg dark:flex ${lightOnly(app.colorClass)}`}><Icon className="size-[55%]" /></span>
+                      <span className="hex-label text-slate-800">{SHORT_LABEL[app.label] ?? app.label}</span>
+                    </div>
                   </div>
                 );
               })}
