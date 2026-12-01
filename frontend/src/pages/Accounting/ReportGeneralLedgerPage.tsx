@@ -115,14 +115,20 @@ export function ReportGeneralLedgerPage() {
     return () => clearTimeout(t);
   }, [voucherNo]);
   const { data: partyOpts } = useFrappeGetCall<{ message: { parties: string[] } }>(
-    "micromax.api.gl_filter_options",
+    "realestate.gl_api.gl_filter_options",
     { company, party_type: partyType },
     company && partyType ? `gl-parties-${company}-${partyType}` : null,
   );
   const { data: voucherOpts } = useFrappeGetCall<{ message: { vouchers: { voucher_no: string; voucher_type: string }[] } }>(
-    "micromax.api.gl_filter_options",
+    "realestate.gl_api.gl_filter_options",
     { company, txt: voucherQuery },
     company && voucherQuery.length >= 2 ? `gl-vouchers-${company}-${voucherQuery}` : null,
+  );
+  // voucher types in the company's ledger — the picker is filled before the ledger is generated
+  const { data: typeOpts } = useFrappeGetCall<{ message: { voucher_types: string[] } }>(
+    "realestate.gl_api.gl_filter_options",
+    { company, voucher_types: 1 },
+    company ? `gl-voucher-types-${company}` : null,
   );
   const partyChoices = partyOpts?.message?.parties ?? [];
   const voucherChoices = voucherOpts?.message?.vouchers ?? [];
@@ -209,8 +215,8 @@ export function ReportGeneralLedgerPage() {
   );
 
   const voucherTypeOptions = useMemo(
-    () => [...new Set(entryRows.map((r) => String(r.voucher_type ?? "")).filter(Boolean))].sort(),
-    [entryRows],
+    () => [...new Set([...(typeOpts?.message?.voucher_types ?? []), ...entryRows.map((r) => String(r.voucher_type ?? ""))].filter(Boolean))].sort(),
+    [entryRows, typeOpts],
   );
 
   // Grouped off every entry (not the voucher-type-filtered `filteredRows`) so

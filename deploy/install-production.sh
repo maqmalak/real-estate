@@ -304,6 +304,8 @@ get_app crm "$CRM_REPO" "$CRM_BRANCH" "$CRM_REF"
 get_app whatsapp "$WHATSAPP_REPO" "$WHATSAPP_BRANCH" "$WHATSAPP_REF"
 get_app mm_core "$MM_CORE_REPO" "$MM_CORE_BRANCH"
 get_app realestate "$APP_REPO" "$APP_BRANCH"
+# our apps' Python packages (pyproject dependencies, e.g. shapely for the land map) — also when the app was only pulled
+bench setup requirements --python realestate >/dev/null && bench setup requirements --python mm_core >/dev/null && info "realestate / mm_core Python requirements installed"
 for a in frappe "${APPS[@]}"; do info "$a  $(git -C "apps/$a" describe --tags --always 2>/dev/null)"; done
 
 step "React app (/re): build into the realestate app"
