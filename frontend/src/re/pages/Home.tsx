@@ -1,12 +1,17 @@
 /**
  * Real-estate home (/re/home), styled like the Desktop launcher: glossy app icons with a label and a short hint,
  * grouped like the sidebar under "SECTION · count ———" headers and filtered by role. Built from APP_NAVIGATION.re,
- * so it always matches the menu. Search narrows the icons; Enter opens the first match.
+ * so it always matches the menu. Search narrows the icons; Enter opens the first match. Hovering an icon shows its
+ * playbook (the usual flow as numbered steps), as on the Desktop: a curated one (app/playbooks.ts) or else the other
+ * pages of its section.
  */
 import { LayoutGrid, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { APP_NAVIGATION, type NavGroup } from "@/app/navigation";
+import { PLAYBOOKS, RE_PAGE_PLAYBOOK } from "@/app/playbooks";
+import { PlaybookHover } from "@/components/common/playbook-hover";
+import { useInstalledApps } from "@/hooks/useInstalledApps";
 import { Logo } from "@/components/common/logo";
 import { GlossyIcon } from "@/components/ui/app-icon";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,6 +29,8 @@ const HUE: Record<string, string> = {
   Documents: "violet", Generated: "pink", Vault: "purple",
   Projects: "emerald", Blocks: "sky", "Plot Records": "indigo", "Plot Sizes": "lime", "Payment Plans": "amber", "Map Import": "cyan", "Quick Replies": "yellow",
   "Users & Roles": "red", Settings: "slate",
+  Accounting: "blue", "Chart of Accounts": "indigo", "Journal Entries": "violet", "Bank Accounts": "teal", "Cheque Tracking": "amber",
+  "General Ledger": "sky", "Trial Balance": "emerald", "Profit and Loss": "green", "Balance Sheet": "purple", "Cash Flow": "cyan",
 };
 const CYCLE = ["blue", "emerald", "violet", "amber", "rose", "teal", "orange", "indigo", "pink", "sky"];
 
@@ -39,7 +46,9 @@ const HINT: Record<string, string> = {
   "Material Requests": "Site needs", "Purchase Orders": "Suppliers", "Purchase Receipts": "Goods in", "Purchase Invoices": "Bills", "Stock Entries": "Issues",
   Assets: "Fixed assets", Documents: "Letters", Generated: "Versions", Vault: "NOCs · Expiry", Projects: "Scheme", Blocks: "Layout", "Plot Records": "Master",
   "Plot Sizes": "Marla · Price", "Payment Plans": "Templates", "Map Import": "KML · GeoJSON", "Quick Replies": "Chat snippets", "Users & Roles": "Access",
-  Settings: "Rates · WhatsApp",
+  Settings: "Rates · WhatsApp", Accounting: "Books · Dashboard", "Chart of Accounts": "Ledgers", "Journal Entries": "Adjustments",
+  "Bank Accounts": "Banks", "Cheque Tracking": "Issued · Received", "General Ledger": "Voucher detail", "Trial Balance": "Balances",
+  "Profit and Loss": "Income · Expense", "Balance Sheet": "Assets · Liabilities", "Cash Flow": "Cash in · out",
 };
 
 function greeting(): string {
@@ -57,8 +66,17 @@ function SectionTitle({ children, count }: { children: React.ReactNode; count: n
   );
 }
 
+/** The playbook for one page: curated when there is one, else the other pages of its section (up to 6). */
+function playbookOf(item: NavGroup["items"][number], group: NavGroup, allowed: (to: string) => boolean) {
+  const curated = PLAYBOOKS[RE_PAGE_PLAYBOOK[item.to] ?? ""];
+  if (curated) return { title: curated.title, steps: curated.steps.filter((s) => allowed(s.to)) };
+  const steps = group.items.filter((o) => o.to !== item.to && allowed(o.to)).slice(0, 6).map((o) => ({ label: o.label, to: o.to }));
+  return { title: group.title ?? item.label, steps };
+}
+
 export function HomePage() {
   const { hasRole } = useAuth();
+  const { isPathAvailable } = useInstalledApps();
   const { boot } = useReAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -105,14 +123,17 @@ export function HomePage() {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-2 gap-y-4 sm:grid-cols-[repeat(auto-fill,120px)]">
             {g.items.map((i, ii) => {
               const hue = HUE[i.label] ?? CYCLE[(gi * 3 + ii) % CYCLE.length];
+              const pb = playbookOf(i, g, isPathAvailable);
               return (
-                <Link key={i.to + i.label} to={i.to} title={`${i.label} — ${HINT[i.label] ?? g.title}`}
-                  className={cn("group flex w-full flex-col items-center gap-1.5 rounded-2xl p-2 text-center outline-none transition",
-                    "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary")}>
-                  <GlossyIcon icon={i.icon ?? LayoutGrid} hue={hue} />
-                  <span className="w-full truncate text-[13px] font-semibold leading-tight">{i.label}</span>
-                  <span className="-mt-1 w-full truncate text-[10px] text-muted-foreground">{HINT[i.label] ?? g.title}</span>
-                </Link>
+                <PlaybookHover key={i.to + i.label} label={i.label} title={pb.title} icon={i.icon ?? LayoutGrid} hue={hue} steps={pb.steps} openTo={i.to}>
+                  <Link to={i.to}
+                    className={cn("group flex w-full flex-col items-center gap-1.5 rounded-2xl p-2 text-center outline-none transition",
+                      "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary")}>
+                    <GlossyIcon icon={i.icon ?? LayoutGrid} hue={hue} />
+                    <span className="w-full truncate text-[13px] font-semibold leading-tight">{i.label}</span>
+                    <span className="-mt-1 w-full truncate text-[10px] text-muted-foreground">{HINT[i.label] ?? g.title}</span>
+                  </Link>
+                </PlaybookHover>
               );
             })}
           </div>

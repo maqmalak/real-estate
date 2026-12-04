@@ -328,7 +328,7 @@ export const APP_NAVIGATION: Record<string, NavGroup[]> = {
       { label: "Court Cases", to: "/re/d/re-land-case", icon: Gavel, roles: LAND_ROLES },
       { label: "Transfer Cost Rates", to: "/re/d/re-transfer-cost-rate", icon: Percent, roles: ["Land Manager", "Accounts Manager"] },
     ] },
-    { title: "Setup", items: [
+    { title: "Project Setup", items: [
       { label: "Projects", to: "/re/d/re-project", icon: Landmark, roles: ["Sales Manager", "Projects User", "Projects Manager"] },
       { label: "Blocks", to: "/re/d/re-block", icon: Boxes, roles: ["Sales Manager"] },
       { label: "Plot Records", to: "/re/d/re-plot", icon: Hash, roles: ["Sales Manager", "Sales User"] },
@@ -956,6 +956,27 @@ export const APP_LABELS: Record<string, string> = {
 export function appSegmentForPath(pathname: string): string {
   return pathname.split("/").filter(Boolean)[0] ?? "";
 }
+
+// Real Estate menu: the whole accounting menu, its pages served under /re/accounting/... (see routes.tsx)
+// Overview + Transactions and Masters + Setup are shown as one section each.
+const RE_ACCOUNTING_MERGE: Record<string, string> = {
+  Overview: "Overview & Transactions", Transactions: "Overview & Transactions", Masters: "Masters & Setup", Setup: "Masters & Setup",
+};
+APP_NAVIGATION.re.push(
+  ...(APP_NAVIGATION.accounting ?? []).reduce<NavGroup[]>((out, g) => {
+    const name = g.title ?? "Overview";
+    const title = `Accounting · ${RE_ACCOUNTING_MERGE[name] ?? name}`;
+    const items = g.items.map((i) => ({
+      ...i,
+      to: i.to.startsWith("/accounting") ? `/re${i.to}` : i.to,
+      roles: i.roles ?? ["Accounts User", "Accounts Manager"],
+    }));
+    const same = out.find((o) => o.title === title);
+    if (same) same.items.push(...items);
+    else out.push({ title, items });
+    return out;
+  }, []),
+);
 
 /** All sidebar nav groups flattened — used for the login page's live stat count. */
 // The home sidebar only re-lists the apps, so it isn't counted as navigation of its own.

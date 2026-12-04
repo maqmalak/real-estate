@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import toast from "react-hot-toast";
 import {
-  AlertTriangle, Building2, ChevronRight, Globe, Inbox, ListTodo, RefreshCw, Truck, Activity, AlertCircle, CheckCircle2, ClipboardList,
+  AlertTriangle, Building2, Globe, Inbox, ListTodo, RefreshCw, Truck, Activity, AlertCircle, CheckCircle2, ClipboardList,
   FileCheck2, FileClock, FileWarning, Landmark, PackageMinus, PackageX, PhoneCall, ShoppingCart, BookOpen, CalendarCheck, FileText, HandCoins,
-  Package, Receipt, ShoppingBag, Target, Eye, Flag, type LucideIcon, ArrowRight, BarChart3, Calculator, Cog, Factory, FileBarChart, LayoutGrid,
+  Package, Receipt, ShoppingBag, Target, Eye, type LucideIcon, ArrowRight, BarChart3, Calculator, Cog, Factory, FileBarChart, LayoutGrid,
   LandPlot, Settings, Users2, Warehouse, Zap,
 } from "lucide-react";
 import { APPS, APP_GROUPS, type AppTile } from "@/app/apps";
 import { APP_NAVIGATION, appSegmentForPath } from "@/app/navigation";
+import { PLAYBOOKS } from "@/app/playbooks";
+import { PlaybookHover } from "@/components/common/playbook-hover";
 import { docUrl } from "@/app/doc-routes";
 import { Logo } from "@/components/common/logo";
 import { Avatar } from "@/components/ui/avatar";
@@ -21,7 +23,7 @@ import { useInstalledApps } from "@/hooks/useInstalledApps";
 import { useVisibleModules } from "@/hooks/useWorkspaces";
 import { isoDaysAgo } from "@/hooks/useUrlFlag";
 import { SystemStatusCard } from "./system-status";
-import { GlossyIcon, hueOf, ICON_GRADIENT } from "@/components/ui/app-icon";
+import { GlossyIcon, hueOf } from "@/components/ui/app-icon";
 import { COMPANY } from "@/pages/Website/website-data";
 import { humanizeError, postCall } from "@/services/frappe";
 import { cn } from "@/utils/cn";
@@ -367,58 +369,6 @@ function AppSection({ label, items, tiles, extra, oneRow }: { label: string; ite
   );
 }
 
-/** Each module's usual flow, shown as numbered steps when hovering its card. Others use their sidebar links. */
-const PLAYBOOKS: Record<string, { title: string; steps: { label: string; to: string }[] }> = {
-  dashboard: { title: "Executive Summary first", steps: [
-    { label: "Executive Summary", to: "/dashboard" }, { label: "Accounts", to: "/analytics/accounts" },
-    { label: "Sales", to: "/re/insights" }, { label: "Purchases", to: "/analytics/suite/purchase" },
-    { label: "Assets", to: "/analytics/assets" }, { label: "Financial Statements", to: "/analytics/financials" }] },
-  selling: { title: "Order to cash", steps: [
-    { label: "Quotation", to: "/selling/quotations" }, { label: "Sales Order", to: "/selling/sales-orders" },
-    { label: "Delivery Note", to: "/selling/delivery-notes" }, { label: "Sales Invoice", to: "/selling/sales-invoices" },
-    { label: "Receive payment", to: "/accounting/payment-entries" }] },
-  purchase: { title: "Procure to pay", steps: [
-    { label: "Material Request", to: "/import/material-requests" }, { label: "Request for Quotation", to: "/import/rfqs" },
-    { label: "Purchase Order", to: "/import/purchase-orders" }, { label: "Purchase Receipt", to: "/purchase/receipts" },
-    { label: "Purchase Invoice", to: "/purchase/invoices" }, { label: "Pay supplier", to: "/accounting/payment-entries" }] },
-  accounting: { title: "Record to report", steps: [
-    { label: "Journal Entries", to: "/accounting/journal-entries" }, { label: "Payment Entries", to: "/accounting/payment-entries" },
-    { label: "General Ledger", to: "/accounting/reports/general-ledger" }, { label: "Trial Balance", to: "/accounting/reports/trial-balance" },
-    { label: "Profit and Loss", to: "/accounting/reports/profit-and-loss" }, { label: "Balance Sheet", to: "/accounting/reports/balance-sheet" }] },
-  stock: { title: "Inventory flow", steps: [
-    { label: "Items", to: "/masters/items" }, { label: "Stock Entries", to: "/inventory/stock-entries" },
-    { label: "Stock levels", to: "/inventory/stock" }, { label: "Stock Ledger", to: "/inventory/reports/stock-ledger" }] },
-  crm: { title: "Lead to deal", steps: [
-    { label: "Leads", to: "/crm/leads" }, { label: "Follow-ups", to: "/crm/follow-ups" }, { label: "Tasks", to: "/crm/tasks" }] },
-  // real estate and land: the order the work is done in
-  "re-help": { title: "Learn the system", steps: [{ label: "Process flow & DFD", to: "/re/help?tab=guides" }, { label: "Getting started manual", to: "/re/help?m=getting-started" }, { label: "Land Manager manual", to: "/re/help?m=land-manager" }, { label: "Sales manual", to: "/re/help?m=sales" }, { label: "Accounts manual", to: "/re/help?m=accounts" }, { label: "Admin manual", to: "/re/help?m=admin" }] },
-  "re-insights": { title: "Read the numbers", steps: [{ label: "Insights", to: "/re/insights" }, { label: "Dashboard", to: "/re" }, { label: "Land Overview", to: "/re/land" }, { label: "Reports", to: "/re/reports" }] },
-  "re-land": { title: "Khasra to registry", steps: [{ label: "Add khasras & co-owners", to: "/re/d/re-land-parcel" }, { label: "Due diligence", to: "/re/land/legal" }, { label: "Land deal (iqrar nama)", to: "/re/d/re-land-deal" }, { label: "Pay sellers", to: "/re/land/payments" }, { label: "Plots in lieu", to: "/re/d/re-plot-adjustment" }, { label: "Land bank & registry", to: "/re/land" }, { label: "Land reports", to: "/re/reports?r=Land%20Purchase%20Status" }] },
-  "re-land-reports": { title: "Land reports, most used first", steps: [{ label: "Land Purchase Status", to: "/re/reports?r=Land%20Purchase%20Status" }, { label: "Seller Payments Due", to: "/re/reports?r=Seller%20Payments%20Due" }, { label: "Land Owners Trial Balance", to: "/re/reports?r=Land%20Owners%20Trial%20Balance" }, { label: "Land Payables Aging", to: "/re/reports?r=Land%20Payables%20Aging" }, { label: "Land Cost per Kanal", to: "/re/reports?r=Land%20Cost%20per%20Kanal" }, { label: "Pending Registry and Mutation", to: "/re/reports?r=Pending%20Registry%20and%20Mutation" }, { label: "Litigation Register", to: "/re/reports?r=Litigation%20Register" }, { label: "Land Title Register", to: "/re/reports?r=Land%20Title%20Register" }] },
-  "re-land-parcels": { title: "Khasra to acquired", steps: [{ label: "New khasra from the fard", to: "/re/d/re-land-parcel/new" }, { label: "Co-owners & shares", to: "/re/d/re-land-owner" }, { label: "Due diligence checks", to: "/re/land/legal" }, { label: "Into a land deal", to: "/re/d/re-land-deal" }, { label: "Pipeline on the map", to: "/re/land" }] },
-  "re-land-deals": { title: "Deal to approval", steps: [{ label: "New land deal", to: "/re/d/re-land-deal/new" }, { label: "Owner lines & cost sheet", to: "/re/d/re-land-deal" }, { label: "Transfer cost rates", to: "/re/d/re-transfer-cost-rate" }, { label: "Submit for approval", to: "/re/operations?tab=approvals" }, { label: "Seller schedules", to: "/re/land/payments" }] },
-  "re-land-sellers": { title: "Owed to paid", steps: [{ label: "Who is owed", to: "/re/land/payments" }, { label: "Record a payment", to: "/re/d/re-land-payment/new" }, { label: "Approve above the limit", to: "/re/operations?tab=approvals" }, { label: "Plots instead of cash", to: "/re/d/re-plot-adjustment" }, { label: "Owners trial balance", to: "/re/reports" }] },
-  "re-land-payments": { title: "Cheque to ledger", steps: [{ label: "New seller payment", to: "/re/d/re-land-payment/new" }, { label: "Withholding tax", to: "/re/d/re-land-payment" }, { label: "Approval", to: "/re/operations?tab=approvals" }, { label: "Payment Entries", to: "/accounting/payment-entries" }, { label: "Seller balances", to: "/re/land/payments" }] },
-  "re-land-adjust": { title: "Plots in lieu of cash", steps: [{ label: "Owner balance", to: "/re/land/payments" }, { label: "Pick a plot", to: "/re/plots" }, { label: "New plot adjustment", to: "/re/d/re-plot-adjustment/new" }, { label: "Posted to the owner", to: "/re/d/re-land-owner" }] },
-  "re-land-owners": { title: "Seller records", steps: [{ label: "Land owners", to: "/re/d/re-land-owner" }, { label: "Their khasras", to: "/re/d/re-land-parcel" }, { label: "Their deals", to: "/re/d/re-land-deal" }, { label: "Balances & payments", to: "/re/land/payments" }] },
-  "re-land-legal": { title: "Checks before paying", steps: [{ label: "Due diligence board", to: "/re/land/legal" }, { label: "Khasra records", to: "/re/d/re-land-parcel" }, { label: "Court cases", to: "/re/d/re-land-case" }, { label: "Hold or clear the deal", to: "/re/d/re-land-deal" }] },
-  "re-land-cases": { title: "Dispute to decision", steps: [{ label: "New court case", to: "/re/d/re-land-case/new" }, { label: "Hearings", to: "/re/d/re-land-case" }, { label: "Due diligence", to: "/re/land/legal" }, { label: "Disputed land on the map", to: "/re/land" }] },
-  "re": { title: "The society at a glance", steps: [{ label: "Today", to: "/re/today" }, { label: "Dashboard", to: "/re" }, { label: "Society map", to: "/re/map" }, { label: "Insights", to: "/re/insights" }, { label: "Reports", to: "/re/reports" }] },
-  "re-map": { title: "Map to booking", steps: [{ label: "Society map", to: "/re/map" }, { label: "Available plots", to: "/re/plots" }, { label: "Plot records", to: "/re/d/re-plot" }, { label: "Map import", to: "/re/d/re-map-import" }, { label: "Infrastructure", to: "/re/d/re-map-feature" }] },
-  "re-plots": { title: "Plot to installment", steps: [{ label: "Choose a plot", to: "/re/plots" }, { label: "Customer", to: "/re/customers" }, { label: "Booking & plan", to: "/re/d/re-booking/new" }, { label: "Receipt", to: "/re/d/re-payment/new" }, { label: "Allotment letter", to: "/re/documents" }] },
-  "re-operations": { title: "After the sale", steps: [{ label: "Approvals", to: "/re/operations?tab=approvals" }, { label: "Transfers", to: "/re/d/re-plot-transfer" }, { label: "Cancellations", to: "/re/d/re-booking-cancellation" }, { label: "Re-allotments", to: "/re/d/re-re-allotment" }, { label: "Plot merges", to: "/re/d/re-plot-merge" }, { label: "Commissions", to: "/re/d/re-commission" }] },
-  "re-collections": { title: "Due to collected", steps: [{ label: "Bookings due", to: "/re/d/re-booking" }, { label: "Receive a receipt", to: "/re/d/re-payment/new" }, { label: "Reminders", to: "/re/d/re-reminder-log" }, { label: "Surcharges", to: "/re/d/re-surcharge" }, { label: "Recovery reports", to: "/re/reports" }] },
-  "re-society": { title: "Bill to collection", steps: [{ label: "Charge heads", to: "/re/d/re-charge-head" }, { label: "Monthly bills", to: "/re/d/re-society-bill" }, { label: "Bulk collection", to: "/re/society/collect" }, { label: "Maintenance plans", to: "/re/d/re-maintenance-plan" }, { label: "Infrastructure", to: "/re/d/re-map-feature" }] },
-  "re-crm": { title: "Lead to booking", steps: [{ label: "WhatsApp inbox", to: "/re/inbox" }, { label: "Leads & deals", to: "/crm" }, { label: "Site visits", to: "/re/d/re-site-visit" }, { label: "Broadcasts", to: "/re/d/re-broadcast" }, { label: "Book a plot", to: "/re/plots" }] },
-  "re-development": { title: "Budget to asset", steps: [{ label: "Cost heads & budgets", to: "/re/development" }, { label: "Material requests", to: "/import/material-requests" }, { label: "Purchase orders", to: "/import/purchase-orders" }, { label: "Receive into store", to: "/purchase/receipts" }, { label: "Stock issues", to: "/inventory/stock-entries" }, { label: "Assets", to: "/re/assets" }] },
-  "re-documents": { title: "Generate to vault", steps: [{ label: "Documents", to: "/re/documents" }, { label: "Generated versions", to: "/re/d/re-generated-document" }, { label: "Vault", to: "/re/d/re-vault-document" }] },
-  "re-reports": { title: "Pick, preview, export", steps: [{ label: "Report centre", to: "/re/reports" }, { label: "Insights", to: "/re/insights" }, { label: "Dashboard", to: "/re" }] },
-};
-
-/** A step's icon: the sidebar's icon for that page, else a file. */
-const NAV_ICON = new Map(Object.values(APP_NAVIGATION).flatMap((groups) => groups.flatMap((g) => g.items.map((i) => [i.to, i.icon] as const))));
-const stepIcon = (to: string): LucideIcon => (NAV_ICON.get(to) as LucideIcon | undefined) ?? FileText;
-
 function playbookFor(app: AppTile, isPathAvailable: (to: string) => boolean) {
   const curated = PLAYBOOKS[app.id];
   if (curated) return { title: curated.title, steps: curated.steps.filter((s) => isPathAvailable(s.to)) };
@@ -438,16 +388,8 @@ function AppIcon({ app, size = "lg" }: { app: AppTile; size?: "lg" | "sm" }) {
 function AppTileCard({ app, stat }: { app: AppTile; stat?: { value: number; label: string } }) {
   const { isPathAvailable } = useInstalledApps();
   const playbook = playbookFor(app, isPathAvailable);
-  // keep the 320px playbook on screen: align it to the tile's left / right edge near the sides of the content area
-  const [align, setAlign] = useState<"center" | "start" | "end">("center");
-  const place = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    const box = (el.closest("main") ?? document.body).getBoundingClientRect();
-    const mid = r.left + r.width / 2;
-    setAlign(mid - 160 < box.left + 8 ? "start" : mid + 160 > box.right - 8 ? "end" : "center");
-  };
   return (
-    <div className="group/tile relative" onMouseEnter={(e) => place(e.currentTarget)} onFocus={(e) => place(e.currentTarget)}>
+    <PlaybookHover label={app.label} title={playbook.title} icon={app.icon} hue={hueOf(app.colorClass)} steps={playbook.steps} openTo={app.to}>
     <Link to={app.to} className="group flex w-full flex-col items-center gap-1.5 rounded-2xl p-2 text-center outline-none transition focus-visible:ring-2 focus-visible:ring-primary">
       <AppIcon app={app} />
       <span className="w-full truncate text-[13px] font-semibold leading-tight">{app.label}</span>
@@ -457,58 +399,7 @@ function AppTileCard({ app, stat }: { app: AppTile; stat?: { value: number; labe
         </span>
       ) : app.tagline ? <span className="-mt-1 w-full truncate text-[10px] text-muted-foreground">{app.tagline}</span> : null}
     </Link>
-    {playbook.steps.length > 0 && (
-      // Playbook: appears on hover / keyboard focus, stays while the pointer is over it.
-      <div className={cn("invisible absolute top-full z-30 w-80 pt-2", align === "start" ? "left-0" : align === "end" ? "right-0" : "left-1/2 -translate-x-1/2", " opacity-0 transition-all delay-150 duration-200 group-hover/tile:visible group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-focus-within/tile:visible group-focus-within/tile:opacity-100 translate-y-1")}>
-        <span aria-hidden className={cn("absolute top-[3px] h-3 w-3 rotate-45", align === "start" ? "left-12" : align === "end" ? "right-12" : "left-1/2 -translate-x-1/2", " rounded-sm border-l border-t border-border bg-popover")} />
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-popover/95 text-popover-foreground shadow-2xl backdrop-blur">
-          {/* header in the app's colours */}
-          <div className={cn("relative overflow-hidden bg-gradient-to-br px-4 py-3 text-white", ICON_GRADIENT[hueOf(app.colorClass)] ?? ICON_GRADIENT.slate)}>
-            <span aria-hidden className="pointer-events-none absolute -right-6 -top-10 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
-            <div className="relative flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 shadow-inner ring-1 ring-inset ring-white/30 backdrop-blur">
-                <app.icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-bold leading-tight">{app.label} playbook</div>
-                <div className="truncate text-[11px] text-white/80">{playbook.title}</div>
-              </div>
-              <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ring-white/30">{playbook.steps.length} steps</span>
-            </div>
-          </div>
-          {/* stepper */}
-          <ol className="relative p-2">
-            {playbook.steps.map((st, i) => {
-              const last = i === playbook.steps.length - 1;
-              const StepIcon = stepIcon(st.to);
-              return (
-                <li key={st.to} className="relative">
-                  {!last && <span aria-hidden className="absolute left-[23px] top-9 h-[calc(100%-22px)] w-px bg-gradient-to-b from-border to-border/30" />}
-                  <Link to={st.to} className="group/step flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted/70">
-                    <span className={cn("relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white shadow-md ring-2 ring-popover transition-transform group-hover/step:scale-110",
-                      ICON_GRADIENT[hueOf(app.colorClass)] ?? ICON_GRADIENT.slate)}>
-                      {last ? <Flag className="h-3.5 w-3.5" /> : i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold leading-tight group-hover/step:text-primary">{st.label}</span>
-                      <span className="block truncate text-[10px] text-muted-foreground">{last ? "Final step" : `Step ${i + 1} · then ${playbook.steps[i + 1].label}`}</span>
-                    </span>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground transition-colors group-hover/step:bg-primary/10 group-hover/step:text-primary">
-                      <StepIcon className="h-3.5 w-3.5" />
-                    </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover/step:translate-x-0.5 group-hover/step:text-primary" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-          <Link to={app.to} className="flex items-center justify-between border-t border-border bg-muted/30 px-4 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary">
-            Open {app.label} <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </div>
-    )}
-    </div>
+    </PlaybookHover>
   );
 }
 

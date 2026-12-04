@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, matchPath, useLocation } from "react-router-dom";
-import { ChevronRight, ExternalLink, X, LayoutGrid } from "lucide-react";
+import { ChevronRight, ExternalLink, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import type { NavGroup } from "@/app/navigation";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,18 +18,6 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
   );
 }
 
-/** Always-present link back to the app launcher, above the current app's own nav. */
-function BackToDesktop({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <div className="border-b border-white/10 px-3 py-3">
-      <NavLink to="/home" end onClick={onNavigate} className={navLinkClass}>
-        <LayoutGrid className="h-4 w-4 shrink-0" />
-        <span className="truncate">Desktop</span>
-      </NavLink>
-    </div>
-  );
-}
-
 const OPEN_KEY = "sidebar.open-groups";
 
 /** Titled groups start collapsed ("less"); the user's show/less choices are remembered per group title. */
@@ -37,12 +25,14 @@ function useOpenGroups() {
   const [open, setOpen] = useState<Record<string, boolean>>(() => {
     try { return JSON.parse(localStorage.getItem(OPEN_KEY) || "{}"); } catch { return {}; }
   });
-  const toggle = (title: string, value: boolean) => setOpen((o) => {
-    const next = { ...o, [title]: value };
+  const save = (next: Record<string, boolean>) => {
     try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
     return next;
-  });
-  return { open, toggle };
+  };
+  const toggle = (title: string, value: boolean) => setOpen((o) => save({ ...o, [title]: value }));
+  /** open / close every section of this menu at once */
+  const setAll = (titles: string[], value: boolean) => setOpen((o) => save({ ...o, ...Object.fromEntries(titles.map((t) => [t, value])) }));
+  return { open, toggle, setAll };
 }
 
 function NavLinks({
@@ -65,7 +55,7 @@ function NavLinks({
   const activeHashLink = hashLinks.find((to) => to === location.pathname + location.hash);
   const linkClass = (to: string) => ({ isActive }: { isActive: boolean }) =>
     navLinkClass({ isActive: to.includes("#") ? to === activeHashLink : isActive && !(activeHashLink && activeHashLink.startsWith(to + "#")) });
-  const { open, toggle } = useOpenGroups();
+  const { open, toggle, setAll } = useOpenGroups();
   // The group holding the current page always shows, so you can see where you are.
   const isHere = (to: string) => {
     const path = to.split("#")[0];
@@ -78,12 +68,24 @@ function NavLinks({
     }))
     .filter((group) => group.items.length > 0);
 
+  const titled = visibleGroups.filter((g) => g.title).map((g) => g.title!);
+  const isOpen = (g: (typeof visibleGroups)[number]) => !g.title || (open[g.title] ?? g.items.some((i) => isHere(i.to)));
+  const allOpen = visibleGroups.every(isOpen);
   return (
     <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-4 scrollbar-thin">
-      {appLabel && !visibleGroups[0]?.title && (
-        <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted">
-          {appLabel}
-        </p>
+      {(titled.length > 1 || (appLabel && !visibleGroups[0]?.title)) && (
+        <div className="flex items-center gap-2 px-2">
+          <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted">
+            {appLabel && !visibleGroups[0]?.title ? appLabel : ""}
+          </p>
+          {titled.length > 1 && (
+            <button type="button" onClick={() => setAll(titled, !allOpen)} aria-label={allOpen ? "Collapse all sections" : "Expand all sections"}
+              title={allOpen ? "Collapse all sections" : "Expand all sections"}
+              className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-sidebar-muted transition-colors hover:bg-white/20 hover:text-sidebar-foreground">
+              {allOpen ? "less" : "show all"}
+            </button>
+          )}
+        </div>
       )}
       {visibleGroups.map((group, gi) => {
         const here = group.items.some((i) => isHere(i.to));
@@ -166,7 +168,6 @@ export function Sidebar({
         collapsed ? "w-0 opacity-0" : "w-60 opacity-100")}>
         <div className="flex h-full w-60 flex-col">
         <Brand />
-        <BackToDesktop />
         <NavLinks groups={groups} segment={segment} appLabel={appLabel} />
         <div className="border-t border-white/10 px-4 py-3">
           <p className="text-[10px] text-sidebar-muted">Powered by ERPNext / Frappe</p>
@@ -187,7 +188,6 @@ export function Sidebar({
               <X className="h-5 w-5" />
             </button>
             <Brand />
-            <BackToDesktop onNavigate={onCloseMobile} />
             <NavLinks groups={groups} segment={segment} appLabel={appLabel} onNavigate={onCloseMobile} />
           </aside>
         </div>

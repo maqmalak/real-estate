@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { LoginPage } from "@/pages/Auth/LoginPage";
@@ -225,6 +225,12 @@ const CompanyPage = lazy(() => import("@/pages/Settings/CompanyPage").then((m) =
  * Import Cost Sheet) reuse the LC Proforma master-detail pattern and will be
  * mounted at their :name routes as they are built out.
  */
+/** /accounting/... -> /re/accounting/... (same path, query, hash and link state). */
+function ToReAccounting() {
+  const loc = useLocation();
+  return <Navigate to={{ pathname: `/re${loc.pathname}`, search: loc.search, hash: loc.hash }} state={loc.state} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -357,23 +363,8 @@ export function AppRoutes() {
         <Route path="analytics/pnl-simulator" element={<Suspense fallback={<FullPageLoader />}><PnlSimulatorPage /></Suspense>} />
         <Route path="analytics/:module" element={<Suspense fallback={<FullPageLoader />}><AnalyticsDashboardPage /></Suspense>} />
         {/* The old GL Overview page is retired — the Accounting app opens on the accounts dashboard, inside its own sidebar. */}
-        <Route path="accounting" element={<Suspense fallback={<FullPageLoader />}><AnalyticsDashboardPage module="accounts" /></Suspense>} />
-        <Route path="accounting/banks" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bank" /></Suspense>} />
-        <Route path="accounting/banks/:name" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bank" form /></Suspense>} />
-        <Route path="accounting/bank-accounts" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bankAccount" /></Suspense>} />
-        <Route path="accounting/bank-accounts/:name" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bankAccount" form /></Suspense>} />
-        <Route path="accounting/cheque-books" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="chequeBook" /></Suspense>} />
-        <Route path="accounting/cheque-books/:name" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="chequeBook" form /></Suspense>} />
-        <Route path="accounting/plaid-settings" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="plaid" form /></Suspense>} />
-        <Route path="accounting/cheque-tracking" element={<Suspense fallback={<FullPageLoader />}><ChequeTrackingPage /></Suspense>} />
-        <Route path="accounting/bank-clearance" element={<Suspense fallback={<FullPageLoader />}><BankClearancePage /></Suspense>} />
-        <Route path="accounting/getting-started" element={<Suspense fallback={<FullPageLoader />}><GettingStartedPage /></Suspense>} />
-        <Route path="accounting/chart-of-accounts" element={<Suspense fallback={<FullPageLoader />}><ChartOfAccountsPage /></Suspense>} />
-        <Route path="accounting/cost-centers" element={<Suspense fallback={<FullPageLoader />}><CostCentersPage /></Suspense>} />
-        <Route path="accounting/account-categories" element={<Suspense fallback={<FullPageLoader />}><AccountCategoriesPage /></Suspense>} />
-        <Route path="accounting/fiscal-years" element={<Suspense fallback={<FullPageLoader />}><FiscalYearsPage /></Suspense>} />
-        <Route path="accounting/payment-terms" element={<Suspense fallback={<FullPageLoader />}><PaymentTermsPage /></Suspense>} />
-        <Route path="accounting/mode-of-payment" element={<Suspense fallback={<FullPageLoader />}><ModeOfPaymentPage /></Suspense>} />
+        {/* all accounting pages live under /re/accounting/... (Real Estate menu); /accounting/... links and bookmarks go there */}
+        <Route path="accounting/*" element={<ToReAccounting />} />
         <Route
           path="accounting/tax-templates/sales"
           element={
@@ -390,21 +381,39 @@ export function AppRoutes() {
             </Suspense>
           }
         />
-        <Route path="accounting/terms-and-conditions" element={<Suspense fallback={<FullPageLoader />}><TermsAndConditionsPage /></Suspense>} />
-        <Route path="accounting/journal-entry-templates" element={<Suspense fallback={<FullPageLoader />}><JournalEntryTemplatePage /></Suspense>} />
-        <Route path="accounting/journal-entries" element={<Suspense fallback={<FullPageLoader />}><JournalEntriesPage /></Suspense>} />
-        <Route path="accounting/journal-entries/new" element={<Suspense fallback={<FullPageLoader />}><JournalEntryFormPage /></Suspense>} />
-        <Route path="accounting/journal-entries/:name" element={<Suspense fallback={<FullPageLoader />}><JournalEntryFormPage /></Suspense>} />
-        <Route path="accounting/payment-entries" element={<Suspense fallback={<FullPageLoader />}><PaymentEntriesPage /></Suspense>} />
-        <Route path="accounting/payment-entries/new" element={<Suspense fallback={<FullPageLoader />}><PaymentEntryFormPage /></Suspense>} />
-        <Route path="accounting/payment-entries/:name" element={<Suspense fallback={<FullPageLoader />}><PaymentEntryFormPage /></Suspense>} />
-        <Route path="accounting/reports/general-ledger" element={<Suspense fallback={<FullPageLoader />}><ReportGeneralLedgerPage /></Suspense>} />
-        <Route path="accounting/reports/trial-balance" element={<Suspense fallback={<FullPageLoader />}><ReportTrialBalancePage /></Suspense>} />
-        <Route path="accounting/reports/profit-and-loss" element={<Suspense fallback={<FullPageLoader />}><ReportProfitAndLossPage /></Suspense>} />
-        <Route path="accounting/reports/balance-sheet" element={<Suspense fallback={<FullPageLoader />}><ReportBalanceSheetPage /></Suspense>} />
-        <Route path="accounting/reports/cash-flow" element={<Suspense fallback={<FullPageLoader />}><ReportCashFlowPage /></Suspense>} />
-        <Route path="accounting/setup/settings" element={<Suspense fallback={<FullPageLoader />}><AccountsSettingsPage /></Suspense>} />
-        <Route path="accounting/setup/dimensions" element={<Suspense fallback={<FullPageLoader />}><AccountingDimensionsPage /></Suspense>} />
+        {/* the same accounting pages under /re/accounting/..., opened from the Real Estate menu (keeps its sidebar) */}
+        <Route path="re/accounting" element={<Suspense fallback={<FullPageLoader />}><AnalyticsDashboardPage module="accounts" /></Suspense>} />
+        <Route path="re/accounting/banks" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bank" /></Suspense>} />
+        <Route path="re/accounting/banks/:name" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bank" form /></Suspense>} />
+        <Route path="re/accounting/bank-accounts" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bankAccount" /></Suspense>} />
+        <Route path="re/accounting/bank-accounts/:name" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="bankAccount" form /></Suspense>} />
+        <Route path="re/accounting/cheque-books" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="chequeBook" /></Suspense>} />
+        <Route path="re/accounting/cheque-books/:name" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="chequeBook" form /></Suspense>} />
+        <Route path="re/accounting/plaid-settings" element={<Suspense fallback={<FullPageLoader />}><BankingDoc which="plaid" form /></Suspense>} />
+        <Route path="re/accounting/cheque-tracking" element={<Suspense fallback={<FullPageLoader />}><ChequeTrackingPage /></Suspense>} />
+        <Route path="re/accounting/bank-clearance" element={<Suspense fallback={<FullPageLoader />}><BankClearancePage /></Suspense>} />
+        <Route path="re/accounting/getting-started" element={<Suspense fallback={<FullPageLoader />}><GettingStartedPage /></Suspense>} />
+        <Route path="re/accounting/chart-of-accounts" element={<Suspense fallback={<FullPageLoader />}><ChartOfAccountsPage /></Suspense>} />
+        <Route path="re/accounting/cost-centers" element={<Suspense fallback={<FullPageLoader />}><CostCentersPage /></Suspense>} />
+        <Route path="re/accounting/account-categories" element={<Suspense fallback={<FullPageLoader />}><AccountCategoriesPage /></Suspense>} />
+        <Route path="re/accounting/fiscal-years" element={<Suspense fallback={<FullPageLoader />}><FiscalYearsPage /></Suspense>} />
+        <Route path="re/accounting/payment-terms" element={<Suspense fallback={<FullPageLoader />}><PaymentTermsPage /></Suspense>} />
+        <Route path="re/accounting/mode-of-payment" element={<Suspense fallback={<FullPageLoader />}><ModeOfPaymentPage /></Suspense>} />
+        <Route path="re/accounting/terms-and-conditions" element={<Suspense fallback={<FullPageLoader />}><TermsAndConditionsPage /></Suspense>} />
+        <Route path="re/accounting/journal-entry-templates" element={<Suspense fallback={<FullPageLoader />}><JournalEntryTemplatePage /></Suspense>} />
+        <Route path="re/accounting/journal-entries" element={<Suspense fallback={<FullPageLoader />}><JournalEntriesPage /></Suspense>} />
+        <Route path="re/accounting/journal-entries/new" element={<Suspense fallback={<FullPageLoader />}><JournalEntryFormPage /></Suspense>} />
+        <Route path="re/accounting/journal-entries/:name" element={<Suspense fallback={<FullPageLoader />}><JournalEntryFormPage /></Suspense>} />
+        <Route path="re/accounting/payment-entries" element={<Suspense fallback={<FullPageLoader />}><PaymentEntriesPage /></Suspense>} />
+        <Route path="re/accounting/payment-entries/new" element={<Suspense fallback={<FullPageLoader />}><PaymentEntryFormPage /></Suspense>} />
+        <Route path="re/accounting/payment-entries/:name" element={<Suspense fallback={<FullPageLoader />}><PaymentEntryFormPage /></Suspense>} />
+        <Route path="re/accounting/reports/general-ledger" element={<Suspense fallback={<FullPageLoader />}><ReportGeneralLedgerPage /></Suspense>} />
+        <Route path="re/accounting/reports/trial-balance" element={<Suspense fallback={<FullPageLoader />}><ReportTrialBalancePage /></Suspense>} />
+        <Route path="re/accounting/reports/profit-and-loss" element={<Suspense fallback={<FullPageLoader />}><ReportProfitAndLossPage /></Suspense>} />
+        <Route path="re/accounting/reports/balance-sheet" element={<Suspense fallback={<FullPageLoader />}><ReportBalanceSheetPage /></Suspense>} />
+        <Route path="re/accounting/reports/cash-flow" element={<Suspense fallback={<FullPageLoader />}><ReportCashFlowPage /></Suspense>} />
+        <Route path="re/accounting/setup/settings" element={<Suspense fallback={<FullPageLoader />}><AccountsSettingsPage /></Suspense>} />
+        <Route path="re/accounting/setup/dimensions" element={<Suspense fallback={<FullPageLoader />}><AccountingDimensionsPage /></Suspense>} />
 
         {/* Settings */}
         <Route path="settings" element={<Suspense fallback={<FullPageLoader />}><GeneralSettingsPage /></Suspense>} />
