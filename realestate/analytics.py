@@ -231,3 +231,186 @@ def insights_extra():
 		t["avg_ticket"] = round(t["booked"] / t["bookings"]) if t["bookings"] else 0
 	return {"trend": tr, "receivables": rec, "blocks": blocks, "mix": mix, "agents": agents, "sources": sources,
 			"forecast": forecast(6), "compare": compare, "highlights": highlights(tr, rec, blocks, mix, agents)}
+
+
+# ---------------------------------------------------------------- /dashboard (executive)
+LEVEL = {"good": "positive", "bad": "critical", "warn": "warning", "info": "info"}
+
+
+def _land_summary():
+	"""Land bank for the default project: target vs acquired kanal, deal money. None when the user has no land role."""
+	from realestate import land_api
+
+	try:
+		o = land_api.overview()
+	except frappe.PermissionError:
+		frappe.clear_last_message()
+		return None
+	target = flt(o["target_kanal"])
+	return {
+		"project": o["project"], "target_kanal": target, "acquired_kanal": o["acquired_kanal"], "process_kanal": o["process_kanal"],
+		"disputed_kanal": o["disputed_kanal"], "acquired_pct": _pct(o["acquired_kanal"], target),
+		"bank": [{"layer": b["layer"], "kanal": round(b["kanal"], 1), "parcels": b["parcels"], "color": b["color"]} for b in o["bank"]],
+		"money": o["money"], "overdue_lines": len(o["overdue"]), "maturing_lines": len(o["maturing"]), "deals": len(o["deals"]),
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def executive() -> dict:
+	"""Everything the executive dashboard (/dashboard) shows for a real-estate scheme, in one call."""
+	from realestate.spa import _staff
+
+	_staff()
+	tr = trend()
+	rec = receivables()
+	blocks = block_scorecard()
+	mix = plot_mix()
+	B = scope.booking()
+	sales = _sql("select count(*) n, sum(net_price) booked, sum(paid_amount) received from `tabRE Booking` where docstatus=1 and status != 'Cancelled'" + B)[0]
+	plots_total = sum(int(s.value) for s in mix["status"])
+	plots_sold = sum(int(s.value) for s in mix["status"] if s.name in ("Booked", "Sold", "Possession Given"))
+	unsold_value = sum(flt(s.amount) for s in mix["status"] if s.name == "Available")
+	land = _land_summary()
+	hl = [{"level": LEVEL.get(h["tone"], "info"), "title": "Sales & collections", "text": h["text"], "metric": None, "module": "re"}
+		  for h in highlights(tr, rec, blocks, mix)]
+	if land:
+		hl.append({"level": "positive" if land["acquired_pct"] >= 75 else "info", "title": "Land acquisition",
+				   "text": f"{round(land['acquired_kanal'], 1)} of {round(land['target_kanal'], 1)} kanal acquired; "
+						   f"{round(land['process_kanal'], 1)} kanal still in process.", "metric": f"{land['acquired_pct']}%", "module": "re"})
+		if land["overdue_lines"]:
+			hl.append({"level": "critical", "title": "Land payments overdue",
+					   "text": f"{land['overdue_lines']} seller payment(s) are past their due date. Balance owed to land owners: "
+							   f"PKR {round(flt(land['money']['balance'])):,}.", "metric": land["overdue_lines"], "module": "re"})
+		if land["disputed_kanal"]:
+			hl.append({"level": "warning", "title": "Disputed land", "text": f"{round(land['disputed_kanal'], 1)} kanal is under dispute.",
+					   "metric": None, "module": "re"})
+	return {
+		"kpis": {
+			"bookings": int(sales.n or 0), "booked": flt(sales.booked), "received": flt(sales.received),
+			"recovery_pct": _pct(sales.received, sales.booked), "plots_total": plots_total, "plots_sold": plots_sold,
+			"sold_pct": _pct(plots_sold, plots_total), "unsold_value": unsold_value, "mtd": month_to_date(),
+			"projects": frappe.db.count("RE Project"), "blocks": len(blocks),
+		},
+		"trend": tr, "receivables": rec, "blocks": blocks, "mix": mix, "forecast": forecast(6), "land": land, "highlights": hl,
+	}
+
+
+# ---------------------------------------------------------------- /analytics/accounts (real-estate view of the ledger)
+INCOME_HEADS = [("Plot Sales", "Plot sales"), ("Society Charges Income", "Society charges"), ("Late Payment Surcharge", "Late payment surcharge"),
+				("Transfer Fee Income", "Transfer fees"), ("Interest Income", "Interest"), ("Interest on Fixed Deposits", "Interest")]
+DEVELOPMENT_HEADS = ["NOC & Approval Fees", "Civil Works - Roads", "Sewerage Works", "Water Supply Works", "Electrification Works", "Gas Network Works",
+					 "Street Light Works", "Boundary Wall & Gates", "Parks & Plantation", "Public Buildings"]
+SOCIETY_HEADS = ["Society Staff Salaries", "Society Electricity", "Society Repairs & Maintenance"]
+
+
+def _company(company):
+	return company or frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
+
+
+def _accounts(company):
+	"""account_name -> account (leaf accounts of the company)."""
+	return {r.account_name: r.name for r in frappe.get_all("Account", {"company": company, "is_group": 0}, ["name", "account_name"], limit=0)}
+
+
+@frappe.whitelist(methods=["GET"])
+def accounts_re(from_date: str, to_date: str, company: str | None = None) -> dict:
+	"""Real-estate reading of the books for a period: income by stream, cost of the scheme (land, development, commission,
+	society running), project margin, and the balances a developer watches (land bank, land owners, advances, WHT, dealers)."""
+	frappe.has_permission("GL Entry", "read", throw=True)
+	company = _company(company)
+	acc = _accounts(company)
+	settings = frappe.get_cached_doc("RE Settings")
+
+	def acct(name, setting=None):
+		return (setting and settings.get(setting)) or acc.get(name)
+
+	def flow(accounts, sign=1):
+		"""Net movement in the period: sign 1 = debit - credit (costs), -1 = credit - debit (income)."""
+		accounts = [a for a in accounts if a]
+		if not accounts:
+			return 0.0
+		return sign * _one("""select sum(debit - credit) from `tabGL Entry` where is_cancelled=0 and company=%s and account in %s
+			and posting_date between %s and %s""", company, tuple(accounts), from_date, to_date)
+
+	def balance(accounts, sign=1):
+		accounts = [a for a in accounts if a]
+		if not accounts:
+			return 0.0
+		return sign * _one("""select sum(debit - credit) from `tabGL Entry` where is_cancelled=0 and company=%s and account in %s
+			and posting_date <= %s""", company, tuple(accounts), to_date)
+
+	# income by stream; anything else booked to Income goes to "Other income"
+	income, seen = {}, set()
+	for name, label in INCOME_HEADS:
+		a = acc.get(name)
+		if a:
+			seen.add(a)
+			income[label] = income.get(label, 0.0) + flow([a], -1)
+	other_income = [r.name for r in frappe.get_all("Account", {"company": company, "is_group": 0, "root_type": "Income"}, ["name"], limit=0) if r.name not in seen]
+	income["Other income"] = flow(other_income, -1)
+	total_income = sum(income.values())
+
+	land_cost = flow([acct("Land Cost", "land_cost_account")])
+	development = [{"head": h, "amount": flow([acc.get(h)])} for h in DEVELOPMENT_HEADS if acc.get(h)]
+	dev_total = sum(d["amount"] for d in development)
+	commission = flow([acc.get("Commission on Sales")])
+	society = flow([acc.get(h) for h in SOCIETY_HEADS])
+	known = {acct("Land Cost", "land_cost_account"), acc.get("Commission on Sales"), *[acc.get(h) for h in DEVELOPMENT_HEADS + SOCIETY_HEADS]}
+	other_exp = [r.name for r in frappe.get_all("Account", {"company": company, "is_group": 0, "root_type": "Expense"}, ["name"], limit=0) if r.name not in known]
+	overheads = flow(other_exp)
+	costs = [{"name": "Land", "value": land_cost}, {"name": "Development works", "value": dev_total}, {"name": "Sales commission", "value": commission},
+			 {"name": "Society running", "value": society}, {"name": "Admin & other", "value": overheads}]
+	total_cost = sum(c["value"] for c in costs)
+	plot_sales = income.get("Plot sales", 0.0)
+	project_margin = plot_sales - land_cost - dev_total - commission
+
+	positions = [
+		{"key": "land_bank", "label": "Land bank (under acquisition + land)", "value": balance([acct("Land Under Acquisition", "land_cwip_account"), acc.get("Land")]), "kind": "asset"},
+		{"key": "buyers", "label": "Receivable from plot buyers", "value": balance([acc.get("Debtors")]), "kind": "asset"},
+		{"key": "cash", "label": "Cash & bank", "value": balance([r.name for r in frappe.get_all("Account", {"company": company, "is_group": 0,
+						"account_type": ("in", ["Bank", "Cash"])}, ["name"], limit=0)]), "kind": "asset"},
+		{"key": "advances", "label": "Customer advances", "value": balance([acc.get("Customer Advances")], -1), "kind": "liability"},
+		{"key": "land_owners", "label": "Due to land owners", "value": balance([acct("Creditors - Land Owners", "land_creditors_account")], -1), "kind": "liability"},
+		{"key": "contractors", "label": "Due to contractors & suppliers", "value": balance([acc.get("Creditors")], -1), "kind": "liability"},
+		{"key": "dealers", "label": "Dealer commission payable", "value": balance([acc.get("Agent & Dealer Commission Payable"), acc.get("Commissions Payable")], -1), "kind": "liability"},
+		{"key": "wht", "label": "WHT payable (land)", "value": balance([acct("Withholding Tax Payable - Land", "land_wht_account")], -1), "kind": "liability"},
+	]
+
+	# monthly: plot sales income, money collected from buyers (RE Payment), development and land spend
+	months = _sql("""select date_format(posting_date, '%%Y-%%m') m,
+		sum(case when account=%s then credit - debit else 0 end) plot_sales,
+		sum(case when account in %s then debit - credit else 0 end) development,
+		sum(case when account=%s then debit - credit else 0 end) land
+		from `tabGL Entry` where is_cancelled=0 and company=%s and posting_date between %s and %s group by m order by m""",
+				  acc.get("Plot Sales") or "", tuple(acc.get(h) or "" for h in DEVELOPMENT_HEADS), acct("Land Cost", "land_cost_account") or "",
+				  company, from_date, to_date)
+	coll = {r.m: flt(r.v) for r in _sql("""select date_format(posting_date, '%%Y-%%m') m, sum(amount) v from `tabRE Payment`
+		where docstatus=1 and posting_date between %s and %s group by m""", from_date, to_date)}
+	trend_rows = []
+	for r in months:
+		trend_rows.append({"month": getdate(r.m + "-01").strftime("%b %y"), "plot_sales": flt(r.plot_sales), "collected": coll.get(r.m, 0.0),
+						   "development": flt(r.development), "land": flt(r.land)})
+
+	insights = []
+	if plot_sales:
+		insights.append({"level": "positive" if project_margin > 0 else "critical", "title": "Project margin",
+						 "text": f"Plot sales less land, development and commission leave {round(_pct(project_margin, plot_sales))}% of plot sales.",
+						 "metric": f"{round(_pct(project_margin, plot_sales))}%", "module": "accounts"})
+	lo = next(p for p in positions if p["key"] == "land_owners")["value"]
+	if lo > 0:
+		insights.append({"level": "warning", "title": "Owed to land owners", "text": f"PKR {round(lo):,} is still payable to land sellers.",
+						 "metric": None, "module": "accounts"})
+	wht = next(p for p in positions if p["key"] == "wht")["value"]
+	if wht > 0:
+		insights.append({"level": "warning", "title": "WHT to deposit", "text": f"PKR {round(wht):,} withholding tax deducted from land payments is not yet deposited.",
+						 "metric": None, "module": "accounts"})
+	if dev_total and plot_sales:
+		insights.append({"level": "info", "title": "Development spend", "text": f"Development works cost {round(_pct(dev_total, plot_sales))}% of plot sales in the period.",
+						 "metric": None, "module": "accounts"})
+	return {
+		"company": company, "income": [{"name": k, "value": v} for k, v in income.items() if v], "total_income": total_income,
+		"costs": [c for c in costs if c["value"]], "total_cost": total_cost, "development": sorted([d for d in development if d["amount"]], key=lambda d: -d["amount"]),
+		"plot_sales": plot_sales, "land_cost": land_cost, "development_total": dev_total, "commission": commission, "society_cost": society,
+		"society_income": income.get("Society charges", 0.0), "project_margin": project_margin, "margin_pct": _pct(project_margin, plot_sales),
+		"positions": positions, "trend": trend_rows, "insights": insights,
+	}

@@ -37,8 +37,6 @@ function honeycomb(apps: typeof loginApps): LoginTile[][] {
   return rows;
 }
 const HEX_ROWS = honeycomb(loginApps);
-// The login tiles stay white in dark mode, so their icon squares use the light-mode colours (drop the dark: variants).
-const lightOnly = (cls?: string) => (cls ?? "").split(/\s+/).filter((c) => c && !c.startsWith("dark:")).join(" ");
 
 const FEATURES = [
   {
@@ -124,26 +122,29 @@ export function LoginPage() {
         .hex-row[data-odd] { margin-left: calc((var(--hw) + var(--gap)) / 2); }
         .hex-cell { width: var(--hw); height: calc(var(--hw) * 1.1547); flex-shrink: 0;
           clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-          background: #cbd5e1; padding: 1px; transition: transform .2s ease; }
+          background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 55%, #94a3b8 100%); padding: 1.5px; transition: transform .2s ease; }
+        /* 3D: each row casts a soft shadow; the edge is light on top and darker below, the face lit from the top-left */
+        .hex-row { filter: drop-shadow(0 3px 4px rgba(15,23,42,.10)); }
         .hex-cell:hover { transform: translateY(-3px); }
         .hex-face { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
           clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-          background: linear-gradient(160deg, #ffffff 0%, #eef2f7 55%, #dfe5ee 100%); }
-        .hex-face--brand { background: linear-gradient(160deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%); }
-        .hex-cell:has(.hex-face--brand) { background: #0369a1; }
+          background: radial-gradient(120% 90% at 30% 15%, #ffffff 0%, #f1f5f9 45%, #dde3ec 100%); }
+        .hex-face--brand { background: radial-gradient(120% 90% at 30% 15%, #7dd3fc 0%, #0ea5e9 40%, #0369a1 100%); }
+        .hex-cell:has(.hex-face--brand) { background: linear-gradient(180deg, #bae6fd 0%, #0284c7 60%, #075985 100%); }
         .hex-icon { width: calc(var(--hw) * 0.22); height: calc(var(--hw) * 0.22); }
         .hex-label { max-width: 80%; text-align: center; font-size: calc(var(--hw) * 0.118); font-weight: 600; line-height: 1.15;
           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .hex-face--brand .hex-label { white-space: normal; }
         .hex-chip { width: calc(var(--hw) * 0.4); height: calc(var(--hw) * 0.4); }
-        /* dark (login only): white tiles on the dark page — coloured icon squares, dark labels; white brand tile with the logo */
-        .dark .hex-comb { --gap: -0.5px; }
-        /* same light-grey edges and tile gradient as the light theme (opaque, so the dark page never shows through) */
-        .dark .hex-cell { background: #cbd5e1; }
-        .dark .hex-face { background: linear-gradient(160deg, #ffffff 0%, #eef2f7 55%, #dfe5ee 100%); }
-        .dark .hex-cell:hover .hex-face { background: #ffffff; }
-        .dark .hex-cell--brand { background: #ffffff; }
-        .dark .hex-face--brand { background: #ffffff; box-shadow: inset 0 0 0 2px rgba(20,184,166,.35); }
+        /* dark: as on the MicroMax login — see-through tiles with a faint edge and a little air between them, coloured icon
+           squares, light labels; the white brand tile with the logo in the centre */
+        .dark .hex-comb { --gap: 4px; }
+        .dark .hex-row { filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+        .dark .hex-cell { background: linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.06) 50%, rgba(255,255,255,.02) 100%); }
+        .dark .hex-face { background: radial-gradient(120% 90% at 30% 12%, rgba(255,255,255,.08) 0%, rgba(255,255,255,.025) 45%, rgba(0,0,0,.18) 100%); }
+        .dark .hex-cell:hover .hex-face { background: radial-gradient(120% 90% at 30% 12%, rgba(255,255,255,.14) 0%, rgba(255,255,255,.05) 50%, rgba(0,0,0,.10) 100%); }
+        .dark .hex-cell--brand { background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%); }
+        .dark .hex-face--brand { background: radial-gradient(120% 90% at 30% 15%, #ffffff 0%, #f1f5f9 55%, #dbe3ec 100%); }
       `}</style>
 
       {/* Ambient glow — same teal/indigo/amber palette used app-wide in dark mode. */}
@@ -286,8 +287,8 @@ export function LoginPage() {
                     <div className="hex-face">
                       {/* light: blue outline icon; dark: the module's coloured icon square */}
                       <Icon className="hex-icon text-blue-600 dark:hidden" strokeWidth={1.75} />
-                      <span className={`hex-chip hidden items-center justify-center rounded-lg dark:flex ${lightOnly(app.colorClass)}`}><Icon className="size-[55%]" /></span>
-                      <span className="hex-label text-slate-800">{SHORT_LABEL[app.label] ?? app.label}</span>
+                      <span className={`hex-chip hidden items-center justify-center rounded-lg dark:flex ${app.colorClass}`}><Icon className="size-[55%]" /></span>
+                      <span className="hex-label text-slate-800 dark:font-medium dark:text-slate-200">{SHORT_LABEL[app.label] ?? app.label}</span>
                     </div>
                   </div>
                 );

@@ -146,7 +146,8 @@ export interface NavGroup {
 const BUYING_NAV: NavGroup[] = [
   {
     items: [
-      { label: "Buying Analysis", to: "/analytics/suite/purchase", icon: LayoutDashboard },
+      { label: "Store Purchase Analysis", to: "/analytics/suite/purchase", icon: LayoutDashboard },
+      { label: "Land Purchase Analysis", to: "/analytics/land_purchase", icon: LandPlot },
       { label: "Buying Cycle", to: "/analytics/procurement", icon: Timer },
     ],
   },
@@ -179,16 +180,14 @@ const BUYING_NAV: NavGroup[] = [
 const SELLING_NAV: NavGroup[] = [
   {
     items: [
-      { label: "Sales Analysis", to: "/analytics/suite/sales", icon: LayoutDashboard },
-      { label: "SO Analysis", to: "/analytics/so_analysis", icon: ClipboardList },
-      { label: "DO Analysis", to: "/analytics/do_analysis", icon: Truck },
+      { label: "Sales Analysis", to: "/analytics/sales", icon: LayoutDashboard },
     ],
   },
   {
     title: "Selling",
     items: [
       { label: "Quotations", to: "/selling/quotations", icon: FileText },
-      { label: "Sales Orders", to: "/selling/sales-orders", icon: Handshake },
+      { label: "Bookings & collections", to: "/re/insights", icon: HandCoins },
       { label: "Delivery Notes", to: "/selling/delivery-notes", icon: Package },
       { label: "Sales Invoices", to: "/selling/sales-invoices", icon: Receipt },
       { label: "Blanket Orders", to: "/selling/blanket-orders", icon: CalendarRange },
@@ -238,22 +237,19 @@ const ANALYTICS_NAV: NavGroup[] = [
     ],
   },
   {
-    title: "Buying",
+    title: "Purchases",
     items: [
-      { label: "Overview (one page)", to: "/analytics/suite/purchase", icon: LayoutList },
-      { label: "Purchases", to: "/analytics/purchase", icon: ShoppingCart },
+      { label: "Store overview (one page)", to: "/analytics/suite/purchase", icon: LayoutList },
+      { label: "Store purchases", to: "/analytics/purchase", icon: ShoppingCart },
       { label: "Buying Cycle", to: "/analytics/procurement", icon: Timer },
-      { label: "Import", to: "/analytics/import_analysis", icon: Container },
+      { label: "Land purchases", to: "/analytics/land_purchase", icon: LandPlot },
     ],
   },
   {
     title: "Sales",
     items: [
-      { label: "Overview (one page)", to: "/analytics/suite/sales", icon: LayoutList },
-      { label: "Sales", to: "/analytics/sales", icon: TrendingUp },
-      { label: "SO Analysis", to: "/analytics/so_analysis", icon: ClipboardList },
-      { label: "DO Analysis", to: "/analytics/do_analysis", icon: Truck },
-      { label: "Export", to: "/analytics/export_analysis", icon: Ship },
+      { label: "Bookings & collections", to: "/re/insights", icon: HandCoins },
+      { label: "Sales invoices", to: "/analytics/sales", icon: TrendingUp },
     ],
   },
   {
@@ -921,8 +917,8 @@ export const APP_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   quality: "Quality",
   analytics: "Analytics",
-  import: "Buying",
-  purchase: "Buying",
+  import: "Purchases",
+  purchase: "Purchases",
   export: "Selling",
   production: "Production",
   inventory: "Stock",
@@ -976,6 +972,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   development: "Development & Costs",
   home: "Desktop",
   dashboard: "Dashboard",
+  land_purchase: "Land Purchases",
   schedule: "Production Schedule",
   routings: "Routings",
   operations: "Operations",
@@ -996,7 +993,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   admin: "Administration",
   users: "Users",
   roles: "Roles",
-  import: "Buying",
+  import: "Purchases",
   export: "Selling",
   production: "Production",
   inventory: "Stock",
@@ -1036,7 +1033,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   security: "Security",
   company: "Company",
   notifications: "Notifications",
-  purchase: "Buying",
+  purchase: "Purchases",
   "purchase-orders": "Purchase Orders",
   "material-requests": "Material Requests",
   rfqs: "Requests for Quotation",

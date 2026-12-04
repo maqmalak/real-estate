@@ -141,7 +141,7 @@ export const JOURNAL_ENTRY_CONFIG: DocConfig = {
   validate: (v): Record<string, string> => (Math.abs(asNumber(v.difference)) > 0.005 ? { difference: `Debits and credits differ by ${fmtMoney(v.difference)}` } : {}),
   tabIcons: { Entry: NotebookPen, Reference: FileText, Ledger: BookOpen, More: SlidersHorizontal },
   tabPanels: {
-    Entry: { before: (c) => <InsightsPanel method="micromax.accounting_insights.get_je_insights" args={{ name: c.name }} cacheKey={!c.isNew && c.name ? `je-insights:${c.name}:${c.values.modified ?? ""}` : null} /> },
+    Entry: { before: (c) => <InsightsPanel method="realestate.accounting_insights.get_je_insights" args={{ name: c.name }} cacheKey={!c.isNew && c.name ? `je-insights:${c.name}:${c.values.modified ?? ""}` : null} /> },
     Ledger: { before: (c) => <LedgerPanel doctype="Journal Entry" name={c.name} docstatus={c.docstatus} /> },
   },
   defaults: ({ company }) => ({ company, voucher_type: "Journal Entry", naming_series: "ACC-JV-.FY.-", posting_date: todayISO(), is_opening: "No" }),

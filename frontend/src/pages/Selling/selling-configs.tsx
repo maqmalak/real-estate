@@ -190,7 +190,7 @@ const commonLinkEffects = (doctype: DocType): DocConfig["linkEffects"] => ({
 });
 
 const insights = (doctype: DocType) => (c: ExtraContext) => (
-  <InsightsPanel method="micromax.selling_insights.get_selling_insights" args={{ doctype, name: c.name }}
+  <InsightsPanel method="realestate.selling_insights.get_selling_insights" args={{ doctype, name: c.name }}
     cacheKey={!c.isNew && c.name ? `selling-insights:${doctype}:${c.name}:${c.values.modified ?? ""}` : null} currency={c.values.currency || "PKR"} />
 );
 const ledger = (doctype: DocType) => (c: ExtraContext) => <LedgerPanel doctype={doctype} name={c.name} docstatus={c.docstatus} />;

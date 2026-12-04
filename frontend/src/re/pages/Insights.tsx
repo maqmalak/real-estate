@@ -6,7 +6,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, CircleDollarSign, HandCoins, Landmark, PiggyBank, Receipt, ShoppingBag, Target } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import { AnalyticsTabs } from "@/pages/Analytics/analytics-kit";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -81,6 +83,7 @@ export function InsightsPage() {
 
   return (
     <div className="space-y-5 p-4 sm:p-6">
+      <DashboardTrail />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Insights</h1>
@@ -382,6 +385,20 @@ export function InsightsPage() {
         Status colours: {Object.entries(STATUS_TONE).slice(0, 5).map(([k, v]) => <span key={k} className="mx-1 inline-flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: v }} />{k}</span>)}
         · Detailed tables and exports in <Link to="/re/reports" className="text-primary hover:underline">Reports</Link>.
       </p>
+    </div>
+  );
+}
+
+/** Opened from a dashboard tab (Executive / Accounts / Buying …): keep the tab strip and a way back to where the user came from. */
+function DashboardTrail() {
+  const st = useLocation().state as { tabFrom?: string; tabFromLabel?: string } | null;
+  if (!st?.tabFrom || !/^\/(dashboard|analytics)/.test(st.tabFrom)) return null;
+  return (
+    <div className="space-y-2">
+      <Link to={st.tabFrom} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary">
+        <ArrowLeft className="h-4 w-4" /> Back to {st.tabFromLabel ?? "dashboard"}
+      </Link>
+      <AnalyticsTabs />
     </div>
   );
 }

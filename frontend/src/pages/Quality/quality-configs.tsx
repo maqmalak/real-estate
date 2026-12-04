@@ -27,7 +27,7 @@ function readingStatus(r: ChildRow): "Accepted" | "Rejected" | "" {
 }
 
 /** Template rows → inspection reading rows (limits copied, readings blank). */
-async function templateReadings(template: string): Promise<ChildRow[]> {
+export async function templateReadings(template: string): Promise<ChildRow[]> {
   const doc = await postCall<any>("frappe.client.get", { doctype: "Quality Inspection Template", name: template });
   return ((doc?.item_quality_inspection_parameter as any[]) ?? []).map((p) => ({
     specification: p.specification,
@@ -93,7 +93,7 @@ export const QUALITY_INSPECTION_CONFIG: DocConfig = {
   base: "/quality/inspections",
   singular: "Quality Inspection",
   plural: "Quality Inspections",
-  subtitle: "Incoming fibre, in-process and yarn lab tests, and outgoing packing checks",
+  subtitle: "Construction material tests at receipt and site works tests (concrete, compaction, cores, line tests)",
   icon: ClipboardCheck,
   submittable: true,
   listFields: ["name", "report_date", "inspection_type", "reference_type", "reference_name", "item_code", "item_name", "quality_inspection_template", "status", "inspected_by", "docstatus", "modified"],

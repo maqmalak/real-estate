@@ -1,9 +1,11 @@
 import { DocActionsMenu } from "@/components/doc/doc-actions-menu";
 import { DocPageTabs } from "@/components/doc/doc-page-tabs";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Package, Pencil, Trash2, FileText, RefreshCw, ShoppingCart, FilePlus, Coins } from "lucide-react";
+import { ArrowLeft, Package, Pencil, Trash2, FileText, RefreshCw, ShoppingCart, FilePlus, Coins, ClipboardCheck } from "lucide-react";
+import { useFrappeGetDocList } from "frappe-react-sdk";
+import { templateReadings } from "@/pages/Quality/quality-configs";
 import { PageHeader } from "@/components/common/page-header";
 import { SectionCard } from "@/components/common/section-card";
 import { Card } from "@/components/ui/card";
@@ -21,7 +23,7 @@ import { usePurchaseInvoicesForPR } from "@/hooks/usePurchaseInvoices";
 import { useLandedCostVouchersFor } from "@/hooks/useLandedCostVouchers";
 import { useAuth } from "@/hooks/useAuth";
 import { notifyDataChanged, DATA_CHANGED_EVENT } from "@/hooks/useRealtime";
-import { humanizeError } from "@/services/frappe";
+import { humanizeError, postCall } from "@/services/frappe";
 import { makePurchaseInvoiceFromPR, makeLandedCostVoucher } from "@/services/api";
 import { formatMoney } from "@/utils/currency";
 import { formatDate } from "@/utils/dates";
@@ -51,8 +53,45 @@ function Row({ label, value }: { label: string; value?: string | number | null }
 export function PurchaseReceiptDetailPage() {
   const { name } = useParams<{ name: string }>();
   const navigate = useNavigate();
-  const { hasRole } = useAuth();
+  const { hasRole, currentUser } = useAuth();
   const canWrite = hasRole();
+  // Quality inspections done on this receipt (one per item), shown per line and under Connections
+  const { data: inspections, mutate: refreshQIs } = useFrappeGetDocList<{ name: string; item_code: string; status: string; docstatus: number; quality_inspection_template?: string }>(
+    "Quality Inspection",
+    { fields: ["name", "item_code", "status", "docstatus", "quality_inspection_template"], filters: [["reference_type", "=", "Purchase Receipt"], ["reference_name", "=", name ?? ""], ["docstatus", "!=", 2]], limit: 0, orderBy: { field: "creation", order: "desc" } },
+    name ? `pr.qi.${name}` : null,
+  );
+  // the SDK returns a new mutate on every render: keep it in a ref so refreshConnections (an effect dependency) stays stable
+  const refreshQIsRef = useRef(refreshQIs);
+  refreshQIsRef.current = refreshQIs;
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  /** Open a new inspection for one receipt line: receipt, item and the item's test template (with its parameters) filled in. */
+  const inspect = async (it: PurchaseReceiptItem) => {
+    if (!it.item_code) return;
+    setInspecting(it.item_code);
+    try {
+      const item = await postCall<any>("frappe.client.get_value", { doctype: "Item", filters: it.item_code, fieldname: ["quality_inspection_template", "item_name"] });
+      const tpl = (item?.quality_inspection_template as string | undefined) ?? "";
+      const readings = tpl ? await templateReadings(tpl) : [];
+      navigate("/quality/inspections/new", {
+        state: {
+          prefill: {
+            naming_series: "MAT-QA-.YYYY.-", inspection_type: "Incoming", report_date: new Date().toISOString().slice(0, 10),
+            reference_type: "Purchase Receipt", reference_name: name, item_code: it.item_code, item_name: it.item_name ?? item?.item_name,
+            quality_inspection_template: tpl || undefined, readings, sample_size: 1, inspected_by: currentUser ?? undefined,
+            company: doc?.company, remarks: doc?.supplier ? `Receipt from ${doc.supplier}` : undefined, status: "Accepted",
+          },
+          from: window.location.pathname,
+          fromLabel: name,
+        },
+      });
+    } catch (e) {
+      toast.error(humanizeError(e));
+    } finally {
+      setInspecting(null);
+    }
+  };
+  const qiFor = (code?: string) => (inspections ?? []).find((q) => q.item_code === code);
 
   const { data: doc, error, isLoading, mutate } = usePurchaseReceipt(name);
   const { deleteDoc, loading: deleteLoading } = usePurchaseReceiptMutations();
@@ -76,6 +115,7 @@ export function PurchaseReceiptDetailPage() {
   const refreshConnections = useCallback(() => {
     void refreshPIs();
     void refreshLCVs();
+    void refreshQIsRef.current?.();
   }, [refreshPIs, refreshLCVs]);
 
   useEffect(() => {
@@ -253,7 +293,8 @@ export function PurchaseReceiptDetailPage() {
                     <th className="py-2 pr-3 text-right font-medium">Accepted</th>
                     <th className="py-2 pr-3 text-right font-medium">Rejected</th>
                     <th className="py-2 pr-3 text-right font-medium">Rate</th>
-                    <th className="py-2 text-right font-medium">Amount</th>
+                    <th className="py-2 pr-3 text-right font-medium">Amount</th>
+                    <th className="py-2 text-right font-medium">Quality</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -275,12 +316,35 @@ export function PurchaseReceiptDetailPage() {
                       <td className="py-2 pr-3 text-right">{it.qty}</td>
                       <td className="py-2 pr-3 text-right">{it.rejected_qty ?? 0}</td>
                       <td className="py-2 pr-3 text-right">{formatMoney(it.rate, pr.currency)}</td>
-                      <td className="py-2 text-right font-medium">{formatMoney(it.amount ?? lineAmount(it), pr.currency)}</td>
+                      <td className="py-2 pr-3 text-right font-medium">{formatMoney(it.amount ?? lineAmount(it), pr.currency)}</td>
+                      <td className="py-2 text-right">
+                        {(() => {
+                          const qi = qiFor(it.item_code);
+                          if (qi) {
+                            const label = qi.docstatus === 0 ? "Draft" : qi.status;
+                            const tone = qi.docstatus === 0 ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : qi.status === "Rejected" ? "bg-rose-500/15 text-rose-700 dark:text-rose-300" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+                            return (
+                              <Link to={`/quality/inspections/${encodeURIComponent(qi.name)}`} state={{ from: window.location.pathname, fromLabel: name }}
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold hover:underline ${tone}`} title={qi.name}>
+                                <ClipboardCheck className="h-3 w-3" /> {label}
+                              </Link>
+                            );
+                          }
+                          return canWrite && (pr.docstatus ?? 0) !== 2 ? (
+                            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={inspecting === it.item_code} onClick={() => void inspect(it)}
+                              title="Record a quality inspection for this item">
+                              <ClipboardCheck className="h-3.5 w-3.5" /> {inspecting === it.item_code ? "Opening…" : "Inspect"}
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          );
+                        })()}
+                      </td>
                     </tr>
                   ))}
                   {items.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-muted-foreground">
+                      <td colSpan={7} className="py-6 text-center text-muted-foreground">
                         No items on this purchase receipt.
                       </td>
                     </tr>
@@ -304,6 +368,32 @@ export function PurchaseReceiptDetailPage() {
               </Button>
             }
           >
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <ClipboardCheck className="h-3.5 w-3.5" /> Quality Inspections
+              {(inspections ?? []).length > 0 && (
+                <Badge variant="secondary" className="ml-auto text-xs">
+                  {(inspections ?? []).length}
+                </Badge>
+              )}
+            </p>
+            {(inspections ?? []).length === 0 ? (
+              <p className="mb-4 text-sm text-muted-foreground">No inspections yet — use Inspect on an item.</p>
+            ) : (
+              <ul className="mb-4 space-y-1">
+                {(inspections ?? []).map((q) => (
+                  <li key={q.name} className="flex items-center justify-between gap-2">
+                    <Link to={`/quality/inspections/${encodeURIComponent(q.name)}`} state={{ from: window.location.pathname, fromLabel: name }}
+                      className="flex min-w-0 items-center gap-1.5 text-sm text-primary hover:underline">
+                      <ClipboardCheck className="h-3.5 w-3.5 shrink-0 opacity-60" /> <span className="truncate">{q.name} · {q.item_code}</span>
+                    </Link>
+                    <span className={`shrink-0 text-xs font-medium ${q.docstatus === 0 ? "text-amber-600" : q.status === "Rejected" ? "text-rose-600" : "text-emerald-600"}`}>
+                      {q.docstatus === 0 ? "Draft" : q.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Coins className="h-3.5 w-3.5" /> Landed Cost Vouchers
               {landedCostVouchers && landedCostVouchers.length > 0 && (

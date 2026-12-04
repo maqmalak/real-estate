@@ -34,11 +34,15 @@ export function AppShell() {
   const { hasApps, isPathAvailable, isLoading: appsLoading, error: appsError } = useInstalledApps();
 
   const ownSegment = appSegmentForPath(location.pathname);
+  // A link that leaves its app (a dashboard tab or sidebar item opening /re/insights …) passes `state.sidebar`: keep the
+  // menu it was clicked from. It travels with the history entry, so Back / Forward keep it too.
+  const keepSidebar = (location.state as { sidebar?: string } | null)?.sidebar;
+  const override = keepSidebar && APP_NAVIGATION[keepSidebar] ? keepSidebar : null;
   // Sticky app context: while working in Real Estate, records of other modules opened from it (a Sales Invoice, Payment
   // Entry, CRM lead…) keep the Real Estate sidebar, and a bar leads back to the page you came from. Going through the
   // Desktop launcher (or another app's own home) ends the context.
-  const context = useStickyContext(location.pathname + location.search, ownSegment);
-  const segment = context.segment;
+  const context = useStickyContext(location.pathname + location.search, override ?? ownSegment);
+  const segment = override ?? context.segment;
   // Drop sidebar links whose page needs a backend app this site doesn't have (e.g. Export Analysis without
   // micromax) — in every app's sidebar, including the home one that lists the app tiles.
   const groups = useMemo(() => {
@@ -64,6 +68,7 @@ export function AppShell() {
       {showSidebar && (
         <Sidebar
           groups={groups!}
+          segment={segment}
           appLabel={APP_LABELS[segment]}
           mobileOpen={mobileOpen}
           onCloseMobile={() => setMobileOpen(false)}
@@ -102,7 +107,7 @@ export function AppShell() {
                     <span className="text-muted-foreground">Opened from a linked field on that record.</span>
                   </div>
                 )}
-                {context.returnTo && !(location.state as { from?: string } | null)?.from && (
+                {context.returnTo && !override && !(location.state as { from?: string } | null)?.from && (
                   <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3 py-2 text-xs">
                     <button type="button" onClick={() => navigate(context.returnTo!)}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 font-semibold text-primary-foreground shadow-sm hover:brightness-110">

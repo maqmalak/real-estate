@@ -1,7 +1,7 @@
 import { InsightsPanel } from "./insights-panel";
 
 /**
- * Insight header for the financial reports (server: micromax.financial_insights.get_report_insights) — KPI tiles,
+ * Insight header for the financial reports (server: realestate.financial_insights.get_report_insights) — KPI tiles,
  * a monthly chart, a mix bar and ranked lists for the same company and period as the report below it.
  */
 export function ReportInsights({ report, company, fromDate, toDate, currency, extra, omitTiles, hideBars, hideChart, collapsible, title }: {
@@ -16,7 +16,7 @@ export function ReportInsights({ report, company, fromDate, toDate, currency, ex
   const args = { report, company, from_date: fromDate, to_date: toDate, ...(extra ?? {}) };
   return (
     <InsightsPanel
-      method="micromax.financial_insights.get_report_insights"
+      method="realestate.financial_insights.get_report_insights"
       args={args}
       cacheKey={ready ? `fin-insights:${JSON.stringify(args)}` : null}
       currency={currency || "PKR"}

@@ -27,7 +27,7 @@ import { KpiCard } from "@/pages/Dashboard/KpiCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartCard } from "@/components/charts/chart-card";
 import { BarChart, LineChart } from "@/components/charts/charts";
-import { useQueryReport, useFiscalYears, useChartOfAccounts } from "@/hooks/useAccounting";
+import { useQueryReport, useFiscalYears, useChartOfAccounts, currentFiscalYear } from "@/hooks/useAccounting";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { useCompanyContext } from "@/hooks/useCompanyContext";
 import { formatNumber } from "@/utils/currency";
@@ -153,7 +153,7 @@ export function ReportTrialBalancePage() {
     });
 
   useEffect(() => {
-    if (fiscalYears && fiscalYears.length > 0 && !fiscalYear) setFiscalYear(fiscalYears[0].name);
+    if (fiscalYears && fiscalYears.length > 0 && !fiscalYear) setFiscalYear((currentFiscalYear(fiscalYears) ?? fiscalYears[0]).name);
   }, [fiscalYears, fiscalYear]);
 
   const fyMeta = fiscalYears?.find((fy) => fy.name === fiscalYear);
@@ -237,7 +237,7 @@ export function ReportTrialBalancePage() {
   // to load with the report instead of on request, so the chart and the card sparklines show straight away.
   const trendArgs = { company, from_date: appliedFilters?.from_date ?? fromDate, to_date: appliedFilters?.to_date ?? toDate };
   const { data: monthlyResp, isLoading: chartLoading } = useFrappeGetCall<{ message: ({ month: string } & Record<Head, number>)[] }>(
-    "micromax.financial_insights.get_monthly_root_movement",
+    "realestate.financial_insights.get_monthly_root_movement",
     trendArgs,
     hasGenerated && company && trendArgs.from_date && trendArgs.to_date ? `tb-monthly:${JSON.stringify(trendArgs)}` : null,
     { revalidateOnFocus: false },

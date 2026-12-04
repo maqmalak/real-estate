@@ -26,7 +26,7 @@ import { KpiCard } from "@/pages/Dashboard/KpiCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartCard } from "@/components/charts/chart-card";
 import { BarChart, LineChart } from "@/components/charts/charts";
-import { useQueryReport, useFiscalYears } from "@/hooks/useAccounting";
+import { useQueryReport, useFiscalYears, currentFiscalYear } from "@/hooks/useAccounting";
 import { useCompanyContext } from "@/hooks/useCompanyContext";
 import { formatNumber } from "@/utils/currency";
 import { asNumber, cn } from "@/utils/cn";
@@ -132,7 +132,7 @@ export function ReportProfitAndLossPage() {
   );
 
   useEffect(() => {
-    if (fiscalYears && fiscalYears.length > 0 && !fiscalYear) setFiscalYear(fiscalYears[0].name);
+    if (fiscalYears && fiscalYears.length > 0 && !fiscalYear) setFiscalYear((currentFiscalYear(fiscalYears) ?? fiscalYears[0]).name);
   }, [fiscalYears, fiscalYear]);
 
   const fyMeta = fiscalYears?.find((fy) => fy.name === fiscalYear);

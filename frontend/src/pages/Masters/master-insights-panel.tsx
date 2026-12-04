@@ -34,7 +34,7 @@ const fmt = (v: number | string | null | undefined, f: Fmt, compact = false) => 
 /** "At a glance" block on master forms: KPI tiles, a 12-month trend and ranked lists (server: master_insights). */
 export function MasterInsightsPanel({ doctype, name, isNew }: ExtraContext & { doctype: string }) {
   const { data, isLoading, error } = useSWR(!isNew && name ? `master-insights:${doctype}:${name}` : null,
-    () => postCall<Insights>("micromax.master_insights.get_master_insights", { doctype, name }), { revalidateOnFocus: false });
+    () => postCall<Insights>("realestate.master_insights.get_master_insights", { doctype, name }), { revalidateOnFocus: false });
   if (isNew || !name) return null;
   if (isLoading && !data) return <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />)}</div>;
   if (error || !data) return null;

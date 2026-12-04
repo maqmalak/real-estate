@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { Area, AreaChart as RCArea, ResponsiveContainer } from "recharts";
 import {
@@ -52,6 +52,7 @@ import {
   Coins,
   Boxes,
   type LucideIcon,
+  LandPlot,
 } from "lucide-react";
 import { AreaChart, BarChart, BarGauge, ComboChart, DonutChart, LineChart, PieChart } from "@/components/charts/charts";
 import { BarList } from "@/components/doc/dashboard-kit";
@@ -115,12 +116,13 @@ export interface DashboardData {
   generated_at?: string;
 }
 
-export type ModuleId = "accounts" | "purchase" | "procurement" | "production" | "wo_analysis" | "jc_analysis" | "stock" | "sales" | "so_analysis" | "do_analysis" | "export_analysis" | "import_analysis" | "quality" | "hr" | "payroll" | "assets" | "financials";
+export type ModuleId = "accounts" | "purchase" | "land_purchase" | "procurement" | "production" | "wo_analysis" | "jc_analysis" | "stock" | "sales" | "so_analysis" | "do_analysis" | "export_analysis" | "import_analysis" | "quality" | "hr" | "payroll" | "assets" | "financials";
 
 /** Module dashboards, in tab order (the Executive summary tab comes first, see AnalyticsTabs). */
 export const MODULES: { id: ModuleId; label: string; icon: LucideIcon; subtitle: string; accent: string }[] = [
   { id: "accounts", label: "Accounts", icon: Landmark, subtitle: "Profit & loss, cash, receivables and payables", accent: "hsl(221 83% 53%)" },
-  { id: "purchase", label: "Purchase", icon: ShoppingCart, subtitle: "Orders, bills, suppliers and spend", accent: "hsl(35 92% 50%)" },
+  { id: "purchase", label: "Store Purchases", icon: ShoppingCart, subtitle: "Material, contractors and other suppliers: orders, receipts, bills and spend", accent: "hsl(35 92% 50%)" },
+  { id: "land_purchase", label: "Land Purchases", icon: LandPlot, subtitle: "Land deals: seller invoices, payments, WHT, transfer costs and overdue sellers", accent: "hsl(142 71% 35%)" },
   { id: "procurement", label: "Buying Cycle", icon: Timer, subtitle: "Cycle days, PO coverage, vendor rate variation and PPV", accent: "hsl(20 90% 48%)" },
   { id: "production", label: "Production", icon: Factory, subtitle: "Output vs plan, yield, waste, OPS and downtime", accent: "hsl(173 80% 36%)" },
   { id: "wo_analysis", label: "WO Analysis", icon: Cog, subtitle: "Work order completion, schedule adherence, ageing, yield / OPS variance and downtime", accent: "hsl(187 85% 38%)" },
@@ -133,7 +135,7 @@ export const MODULES: { id: ModuleId; label: string; icon: LucideIcon; subtitle:
   { id: "do_analysis", label: "DO Analysis", icon: Truck, subtitle: "Deliveries, timeliness vs promise and billing speed", accent: "hsl(186 72% 38%)" },
   { id: "hr", label: "HR", icon: Users2, subtitle: "Headcount, attendance and workforce mix", accent: "hsl(262 83% 58%)" },
   { id: "payroll", label: "Payroll", icon: Banknote, subtitle: "Payroll cost, earnings and deductions", accent: "hsl(351 95% 59%)" },
-  { id: "quality", label: "QA/QC", icon: ClipboardCheck, subtitle: "Inspections, lab results, non-conformances and quality goals", accent: "hsl(142 71% 35%)" },
+  { id: "quality", label: "QA/QC", icon: ClipboardCheck, subtitle: "Construction material tests, site works tests, non-conformances and goals", accent: "hsl(142 71% 35%)" },
   { id: "assets", label: "Assets", icon: Building2, subtitle: "Asset value, depreciation and additions", accent: "hsl(28 80% 45%)" },
   { id: "financials", label: "Financial", icon: Scale, subtitle: "Income statement, balance sheet and cash flow", accent: "hsl(243 75% 59%)" },
 ];
@@ -144,18 +146,19 @@ export function AnalyticsTabs() {
   const merged: ModuleId[] = ["wo_analysis", "jc_analysis", "so_analysis", "do_analysis", "procurement", "export_analysis", "import_analysis"];
   const base = [
     { to: "/dashboard", label: "Executive", icon: Gauge },
-    ...MODULES.filter((m) => !merged.includes(m.id)).map((m) =>
+    // Real-estate site: no stock or HR / payroll tabs (HRMS not installed).
+    ...MODULES.filter((m) => !merged.includes(m.id) && !["stock", "hr", "payroll"].includes(m.id)).map((m) =>
       m.id === "sales"
-        ? { to: "/analytics/suite/sales", label: "Sales", icon: m.icon }
+        ? { to: "/re/insights", label: "Sales", icon: m.icon }
         : m.id === "purchase"
-          ? { to: "/analytics/suite/purchase", label: "Buying", icon: m.icon }
+          ? { to: "/analytics/suite/purchase", label: "Store Purchases", icon: m.icon }
           : m.id === "production"
             ? { to: "/production", label: "Production", icon: m.icon }
             : { to: `/analytics/${m.id}`, label: m.label, icon: m.icon },
     ),
   ];
   // The Export & Import dashboard (LCs, shipments, landed cost) sits right after Sales.
-  const at = base.findIndex((t) => t.to === "/analytics/suite/sales") + 1;
+  const at = base.findIndex((t) => t.to === "/re/insights") + 1;
   const tabs = [
     ...base.slice(0, at),
     { to: "/analytics/suite/trade", label: "Imp/Exp", icon: Ship },
@@ -168,7 +171,7 @@ export function AnalyticsTabs() {
   const { isPermitted } = usePermittedDashboardModules();
   // A tab shows when the user may open at least one of the dashboards it covers.
   const TAB_MODULES: Record<string, string[]> = {
-    "/analytics/suite/sales": ["sales", "so_analysis", "do_analysis"],
+    "/re/insights": ["sales"],
     "/analytics/suite/purchase": ["purchase", "procurement"],
     "/analytics/suite/trade": ["export_analysis", "import_analysis"],
     "/production": ["production", "wo_analysis", "jc_analysis"],
@@ -179,12 +182,34 @@ export function AnalyticsTabs() {
     const mods = TAB_MODULES[to] ?? (to.startsWith("/analytics/") ? [to.slice("/analytics/".length)] : []);
     return mods.length === 0 || mods.some(isPermitted);
   };
+  const location = useLocation();
+  const navigate = useNavigate();
+  const visible = tabs.filter((t) => isPathAvailable(t.to) && tabAllowed(t.to));
+  const at_ = visible.findIndex((t) => t.to === location.pathname);
+  // Each tab remembers where it was opened from, so the page it opens (e.g. /re/insights) can offer "Back to …".
+  // (own keys: `from` would also raise the app shell's "opened from a linked field" banner)
+  const state = {
+    tabFrom: location.pathname + location.search,
+    tabFromLabel: visible[at_]?.label ?? "dashboard",
+    // keep the Dashboards menu on the left, also when a tab opens another app's page (Sales → /re/insights)
+    sidebar: (location.state as { sidebar?: string } | null)?.sidebar ?? (location.pathname.split("/").filter(Boolean)[0] || "dashboard"),
+  };
+  const go = (step: number) => {
+    const t = visible[at_ + step];
+    if (t) navigate({ pathname: t.to, search: t.to.startsWith("/analytics") ? query : "" }, { state });
+  };
+  const arrow = "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30";
   return (
-    <nav className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1 scrollbar-thin">
-      {tabs.filter((t) => isPathAvailable(t.to) && tabAllowed(t.to)).map((t) => (
+    <nav className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
+      <button type="button" className={arrow} disabled={at_ <= 0} onClick={() => go(-1)} title={at_ > 0 ? `Previous: ${visible[at_ - 1].label}` : undefined} aria-label="Previous dashboard">
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin">
+      {visible.map((t) => (
         <NavLink
           key={t.to}
           to={{ pathname: t.to, search: t.to.startsWith("/analytics") ? query : "" }}
+          state={state}
           end
           className={({ isActive }) =>
             cn(
@@ -197,6 +222,10 @@ export function AnalyticsTabs() {
           {t.label}
         </NavLink>
       ))}
+      </div>
+      <button type="button" className={arrow} disabled={at_ < 0 || at_ >= visible.length - 1} onClick={() => go(1)} title={at_ >= 0 && at_ < visible.length - 1 ? `Next: ${visible[at_ + 1].label}` : undefined} aria-label="Next dashboard">
+        <ChevronRight className="h-4 w-4" />
+      </button>
     </nav>
   );
 }
@@ -219,7 +248,10 @@ export function usePermittedDashboardModules() {
     const raw = (data as unknown as { message?: string[] })?.message ?? (Array.isArray(data) ? (data as string[]) : []);
     return new Set(raw);
   }, [data]);
-  const isPermitted = useCallback((module: string) => (error ? true : !isLoading && permitted.has(module)), [permitted, isLoading, error]);
+  const isPermitted = useCallback(
+    (module: string) => (error || RE_ONLY_MODULES.has(module) ? true : !isLoading && permitted.has(module)),
+    [permitted, isLoading, error],
+  );
   return { isPermitted, isLoading: isLoading && !error };
 }
 
@@ -233,18 +265,32 @@ export function useModuleDashboard(
   tolerance?: number,
 ) {
   const filters = useDashFilters(module);
+  const store = STORE_ONLY_MODULES.includes(module);
   // Only request dashboards this user may open: otherwise each one the user can't read is a PermissionError.
   const { isPermitted, isLoading: permsLoading } = usePermittedDashboardModules();
   const notPermitted = !permsLoading && !isPermitted(module);
   enabled = enabled && !permsLoading && !notPermitted;
   const { data, ...rest } = useFrappeGetCall<{ message: DashboardData }>(
-    "mm_core.dashboards.get_dashboard",
-    { module, from_date: range.from, to_date: range.to, company: company ?? "", refresh: refreshToken ? 1 : 0, ...(tolerance != null ? { tolerance } : {}), ...filters },
-    enabled ? `micromax.analytics.${module}.${range.from}.${range.to}.${company ?? ""}.${refreshToken}.${tolerance ?? ""}.${filtersKey(filters)}` : null,
+    // QA/QC and Land Purchases: real-estate dashboards; Purchases / Buying Cycle: store purchases only (land excluded)
+    RE_DASHBOARD_METHOD[module] ?? (store ? "realestate.purchase_dash.get_dashboard" : "mm_core.dashboards.get_dashboard"),
+    { ...(store ? { kind: "store" } : {}), module, from_date: range.from, to_date: range.to, company: company ?? "", refresh: refreshToken ? 1 : 0, ...(tolerance != null ? { tolerance } : {}), ...filters },
+    enabled ? `micromax.analytics.${module}.${store ? "store" : "all"}.${range.from}.${range.to}.${company ?? ""}.${refreshToken}.${tolerance ?? ""}.${filtersKey(filters)}` : null,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
   return { dash: data?.message, ...rest, notPermitted };
 }
+
+// ------------------------------------------------------------------ purchases: store vs land
+/** The purchase dashboards show store purchases only (orders, receipts, bills of material / contractors …);
+ * land bought through land deals has its own dashboard, Land Purchases (module `land_purchase`). */
+export const STORE_ONLY_MODULES: string[] = ["purchase", "procurement"];
+/** Dashboards served by the realestate app instead of mm_core. */
+const RE_DASHBOARD_METHOD: Record<string, string> = {
+  quality: "realestate.quality_dash.get_dashboard",
+  land_purchase: "realestate.land_purchase_dash.get_dashboard",
+};
+/** realestate-only dashboards (not in mm_core's permitted list; the server checks access). */
+export const RE_ONLY_MODULES = new Set(["land_purchase"]);
 
 // ------------------------------------------------------------------ fiscal-year period (Jul–Jun)
 export function fiscalYearOf(iso: string) {

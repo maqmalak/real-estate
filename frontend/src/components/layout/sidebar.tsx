@@ -49,10 +49,13 @@ function NavLinks({
   groups,
   appLabel,
   onNavigate,
+  segment,
 }: {
   groups: NavGroup[];
   appLabel?: string;
   onNavigate?: () => void;
+  /** The app whose menu this is: links into another app keep it (see AppShell `state.sidebar`). */
+  segment?: string;
 }) {
   const { hasRole } = useAuth();
   const location = useLocation();
@@ -111,7 +114,7 @@ function NavLinks({
                   <ExternalLink className="ml-auto h-3 w-3 shrink-0 opacity-50" />
                 </a>
               ) : (
-              <NavLink key={item.to} to={item.to} end={isAppRoot(item.to) || group.items.some((o) => o.to !== item.to && o.to.startsWith(`${item.to}/`))} onClick={onNavigate} className={linkClass(item.to)}>
+              <NavLink key={item.to} to={item.to} state={segment && segment !== "home" && item.to.split("/").filter(Boolean)[0] !== segment ? { sidebar: segment } : undefined} end={isAppRoot(item.to) || group.items.some((o) => o.to !== item.to && o.to.startsWith(`${item.to}/`))} onClick={onNavigate} className={linkClass(item.to)}>
                 {Icon && <Icon className="h-4 w-4 shrink-0" />}
                 <span className="truncate">{item.label}</span>
               </NavLink>
@@ -141,12 +144,14 @@ function Brand() {
  */
 export function Sidebar({
   groups,
+  segment,
   appLabel,
   mobileOpen,
   onCloseMobile,
   collapsed = false,
 }: {
   groups: NavGroup[];
+  segment?: string;
   appLabel?: string;
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -162,7 +167,7 @@ export function Sidebar({
         <div className="flex h-full w-60 flex-col">
         <Brand />
         <BackToDesktop />
-        <NavLinks groups={groups} appLabel={appLabel} />
+        <NavLinks groups={groups} segment={segment} appLabel={appLabel} />
         <div className="border-t border-white/10 px-4 py-3">
           <p className="text-[10px] text-sidebar-muted">Powered by ERPNext / Frappe</p>
         </div>
@@ -183,7 +188,7 @@ export function Sidebar({
             </button>
             <Brand />
             <BackToDesktop onNavigate={onCloseMobile} />
-            <NavLinks groups={groups} appLabel={appLabel} onNavigate={onCloseMobile} />
+            <NavLinks groups={groups} segment={segment} appLabel={appLabel} onNavigate={onCloseMobile} />
           </aside>
         </div>
       )}

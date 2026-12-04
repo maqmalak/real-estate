@@ -348,6 +348,8 @@ export function AppRoutes() {
         <Route path="analytics/import" element={<Suspense fallback={<FullPageLoader />}><ExportDashboardPage /></Suspense>} />
         {/* Production analytics live on the Production app's overview page. */}
         <Route path="analytics/suite/production" element={<Navigate to="/production" replace />} />
+        {/* Real estate: the sales overview is the bookings & collections page */}
+        <Route path="analytics/suite/sales" element={<Navigate to="/re/insights" replace />} />
         <Route path="analytics/production" element={<Navigate to="/production" replace />} />
         <Route path="analytics/wo_analysis" element={<Navigate to="/production#wo_analysis--top" replace />} />
         <Route path="analytics/jc_analysis" element={<Navigate to="/production#jc_analysis--top" replace />} />

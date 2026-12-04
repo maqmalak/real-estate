@@ -55,7 +55,7 @@ const QUICK: { label: string; sub: string; to: string; icon: LucideIcon; bg: str
   { label: "Stock", sub: "Inventory, warehousing & locations", to: "/inventory/stock", icon: Warehouse, bg: "from-sky-500 to-blue-600 shadow-sky-500/30" },
   { label: "Assets", sub: "Fixed assets & maintenance", to: "/asset-management", icon: Building2, bg: "from-emerald-500 to-teal-600 shadow-emerald-500/30" },
   { label: "Conversion", sub: "Conversion & subcontracting", to: "/subcontracting", icon: Cog, bg: "from-violet-500 to-purple-600 shadow-violet-500/30" },
-  { label: "Purchase", sub: "PO, suppliers & procurement", to: "/import/purchase-orders", icon: ShoppingCart, bg: "from-pink-500 to-rose-600 shadow-pink-500/30" },
+  { label: "Purchases", sub: "PO, suppliers & procurement", to: "/import/purchase-orders", icon: ShoppingCart, bg: "from-pink-500 to-rose-600 shadow-pink-500/30" },
   { label: "Finance", sub: "GL, balance sheet & reporting", to: "/accounting", icon: Calculator, bg: "from-cyan-500 to-sky-600 shadow-cyan-500/30" },
   { label: "Sales", sub: "Orders, invoices & customers", to: "/selling/sales-orders", icon: BarChart3, bg: "from-indigo-500 to-violet-600 shadow-indigo-500/30" },
   { label: "HR & Payroll", sub: "Employees, attendance & payroll", to: "/hr", icon: Users2, bg: "from-teal-500 to-emerald-600 shadow-teal-500/30" },
@@ -371,9 +371,8 @@ function AppSection({ label, items, tiles, extra, oneRow }: { label: string; ite
 const PLAYBOOKS: Record<string, { title: string; steps: { label: string; to: string }[] }> = {
   dashboard: { title: "Executive Summary first", steps: [
     { label: "Executive Summary", to: "/dashboard" }, { label: "Accounts", to: "/analytics/accounts" },
-    { label: "Sales", to: "/analytics/suite/sales" }, { label: "Buying", to: "/analytics/suite/purchase" },
-    { label: "Stock", to: "/analytics/stock" }, { label: "HR", to: "/analytics/hr" },
-    { label: "Financial Statements", to: "/analytics/financials" }] },
+    { label: "Sales", to: "/re/insights" }, { label: "Purchases", to: "/analytics/suite/purchase" },
+    { label: "Assets", to: "/analytics/assets" }, { label: "Financial Statements", to: "/analytics/financials" }] },
   selling: { title: "Order to cash", steps: [
     { label: "Quotation", to: "/selling/quotations" }, { label: "Sales Order", to: "/selling/sales-orders" },
     { label: "Delivery Note", to: "/selling/delivery-notes" }, { label: "Sales Invoice", to: "/selling/sales-invoices" },

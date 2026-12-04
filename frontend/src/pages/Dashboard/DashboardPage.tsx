@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { AlertOctagon, AlertTriangle, ArrowRight, CheckCircle2, Gauge, RefreshCw, Sparkles } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useFrappeGetCall } from "frappe-react-sdk";
+import { AlertOctagon, AlertTriangle, ArrowRight, Building2, CheckCircle2, Gauge, Grid3x3, HandCoins, LandPlot, Map as MapIcon, RefreshCw, Sparkles, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { ChartCard } from "@/components/charts/chart-card";
-import { BarChart, CHART_COLORS, ComboChart, LineChart } from "@/components/charts/charts";
+import { BarChart, CHART_COLORS, ComboChart, DonutChart } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +38,7 @@ const CARD_KPIS: Record<ModuleId, string[]> = {
   accounts: ["income", "profit", "margin"],
   sales: ["sales", "collected", "outstanding"],
   purchase: ["purchases", "po_count", "payable"],
+  land_purchase: ["invoiced", "paid", "owed"],
   stock: ["value", "inward", "turnover"],
   hr: ["headcount", "attendance", "absent"],
   payroll: ["gross", "net", "employees"],
@@ -87,7 +89,7 @@ function HeroMetric({ label, kpi, currency, sub, onClick }: { label: string; kpi
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-xs font-bold uppercase tracking-wide text-white/90">{label}</span>
-        {kpi && <DeltaPill delta={kpi.delta} invert={kpi.invert} className="bg-white/25 font-bold text-white ring-1 ring-white/30" />}
+        {kpi && kpi.delta != null && <DeltaPill delta={kpi.delta} invert={kpi.invert} className="bg-white/25 font-bold text-white ring-1 ring-white/30" />}
       </div>
       {kpi ? (
         <>
@@ -161,61 +163,96 @@ function ModuleCard({ id, dash, currency }: { id: ModuleId; dash?: DashboardData
   );
 }
 
+// ------------------------------------------------------------------ real-estate data (realestate.analytics.executive)
+interface ReExec {
+  kpis: {
+    bookings: number; booked: number; received: number; recovery_pct: number; plots_total: number; plots_sold: number; sold_pct: number;
+    unsold_value: number; mtd: { now: number; prev: number; days: number }; projects: number; blocks: number;
+  };
+  trend: { month: string; collected: number; booked: number; bookings: number; due: number; efficiency: number }[];
+  receivables: { total: number; overdue: number; current: number; overdue_pct: number; aging: { name: string; value: number }[]; society: number };
+  blocks: { block: string; color?: string; plots: number; sold: number; available: number; booked: number; received: number; overdue: number; sold_pct: number; recovery_pct: number }[];
+  mix: { status: { name: string; value: number }[] };
+  forecast: { month: string; expected: number; installments: number }[];
+  land: null | {
+    project: string; target_kanal: number; acquired_kanal: number; process_kanal: number; disputed_kanal: number; acquired_pct: number;
+    bank: { layer: string; kanal: number; parcels: number; color: string }[]; money: { net_due: number; paid: number; balance: number }; overdue_lines: number;
+  };
+  highlights: Insight[];
+}
+
+const PLOT_COLORS: Record<string, string> = {
+  Available: "hsl(160 84% 39%)", Booked: "hsl(221 83% 53%)", Sold: "hsl(262 83% 58%)", "Possession Given": "hsl(199 89% 48%)",
+  Reserved: "hsl(35 92% 50%)", Blocked: "hsl(351 95% 59%)", Merged: "hsl(215 16% 60%)",
+};
+/** The ERPNext dashboards that matter for a housing scheme (no mill modules: production, job cards, export, quality …;
+ * no HR / payroll: HRMS is not installed on the real-estate site). */
+const RE_MODULES: ModuleId[] = ["accounts", "financials", "purchase", "assets"];
+
+const kpi = (key: string, label: string, value: number, format: Kpi["format"], spark: number[] = [], delta: number | null = null, invert = false): Kpi => ({
+  key, label, value, format, avg: null, avg_label: "", delta, spark, invert, hint: null,
+});
+const kanal = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString()} K`;
+
+/** Shortcuts into the real-estate app, each with its headline figure. */
+function ReCard({ to, icon: Icon, title, lines, accent }: { to: string; icon: typeof Gauge; title: string; lines: [string, string][]; accent: string }) {
+  return (
+    <Link to={to} className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <Card className="hover-lift flex h-full flex-col p-4">
+        <div className="mb-2 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: accent.replace(")", " / 0.12)"), color: accent }}>
+            <Icon className="h-4 w-4" />
+          </span>
+          <p className="flex-1 text-sm font-semibold">{title}</p>
+          <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+        </div>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+          {lines.map(([k, v]) => (
+            <div key={k} className="min-w-0">
+              <dt className="truncate text-[11px] text-muted-foreground">{k}</dt>
+              <dd className="truncate text-sm font-bold tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </Link>
+  );
+}
+
 // ------------------------------------------------------------------ page
 export function DashboardPage() {
   const { company, companyCurrency } = useCompanyContext();
   const currency = companyCurrency ?? "PKR";
+  const navigate = useNavigate();
   const period = usePeriod();
   const [drill, setDrill] = useState<{ module: ModuleId; kpi: Kpi } | null>(null);
-  const openDrill = (module: ModuleId, kpi?: Kpi) => kpi && setDrill({ module, kpi });
   const [refreshToken, setRefreshToken] = useState(0);
   const on = !period.invalid;
-  // Production / WO / Export / Import read MicroMax-only doctypes: not requested, and their cards not shown,
-  // on a site without micromax (e.g. the school).
-  const { isDashboardModuleAvailable, isLoading: appsLoading } = useInstalledApps();
-  // ...and dashboards this user can't read (e.g. GL-based accounts for a CRM-only user) are skipped too.
+  const { isDashboardModuleAvailable } = useInstalledApps();
   const { isPermitted, isLoading: permsLoading } = usePermittedDashboardModules();
-  const modOn = (m: ModuleId) => on && !appsLoading && isDashboardModuleAvailable(m);
-  const hasProduction = modOn("production");
-  const shownModules = MODULES.filter((m) => isDashboardModuleAvailable(m.id) && (permsLoading || isPermitted(m.id)));
+  const shownModules = MODULES.filter((m) => RE_MODULES.includes(m.id) && isDashboardModuleAvailable(m.id) && (permsLoading || isPermitted(m.id)));
 
-  // One call per module, in parallel; each section renders as soon as its module arrives.
+  // Real-estate figures: one call. ERPNext dashboards: one call per module, in parallel.
+  const re = useFrappeGetCall<{ message: ReExec }>("realestate.analytics.executive", {}, `re.executive.${refreshToken}`, { revalidateOnFocus: false, keepPreviousData: true });
+  const R = re.data?.message;
   const accounts = useModuleDashboard("accounts", period.range, company, refreshToken, on);
-  const sales = useModuleDashboard("sales", period.range, company, refreshToken, on);
-  const purchase = useModuleDashboard("purchase", period.range, company, refreshToken, on);
-  const stock = useModuleDashboard("stock", period.range, company, refreshToken, on);
-  const hr = useModuleDashboard("hr", period.range, company, refreshToken, on);
-  const payroll = useModuleDashboard("payroll", period.range, company, refreshToken, on);
-  const production = useModuleDashboard("production", period.range, company, refreshToken, modOn("production"));
-  const assets = useModuleDashboard("assets", period.range, company, refreshToken, on);
   const financials = useModuleDashboard("financials", period.range, company, refreshToken, on);
-  const procurement = useModuleDashboard("procurement", period.range, company, refreshToken, on);
-  const so_analysis = useModuleDashboard("so_analysis", period.range, company, refreshToken, on);
-  const do_analysis = useModuleDashboard("do_analysis", period.range, company, refreshToken, on);
-  const export_analysis = useModuleDashboard("export_analysis", period.range, company, refreshToken, modOn("export_analysis"));
-  const import_analysis = useModuleDashboard("import_analysis", period.range, company, refreshToken, modOn("import_analysis"));
-  const quality = useModuleDashboard("quality", period.range, company, refreshToken, on);
-  const wo_analysis = useModuleDashboard("wo_analysis", period.range, company, refreshToken, modOn("wo_analysis"));
-  const jc_analysis = useModuleDashboard("jc_analysis", period.range, company, refreshToken, on);
-  const all: Record<ModuleId, typeof accounts> = { accounts, purchase, procurement, production, wo_analysis, jc_analysis, stock, sales, so_analysis, do_analysis, export_analysis, import_analysis, quality, hr, payroll, assets, financials };
-  const busy = Object.values(all).some((m) => m.isValidating);
-  const loaded = Object.values(all).filter((m) => m.dash).length;
-
-  const A = accounts.dash, S = sales.dash, P = production.dash, ST = stock.dash;
+  const purchase = useModuleDashboard("purchase", period.range, company, refreshToken, on);
+  const assets = useModuleDashboard("assets", period.range, company, refreshToken, on);
+  const all: Partial<Record<ModuleId, typeof accounts>> = { accounts, financials, purchase, assets };
+  const busy = re.isValidating || Object.values(all).some((m) => m!.isValidating);
+  const A = accounts.dash;
 
   const insights: Insight[] = useMemo(() => {
     const rank = { critical: 0, warning: 1, positive: 2, info: 3 } as const;
-    return Object.values(all)
-      .flatMap((m) => m.dash?.insights ?? [])
-      .sort((a, b) => rank[a.level] - rank[b.level]);
+    return [...(R?.highlights ?? []), ...Object.values(all).flatMap((m) => m!.dash?.insights ?? [])].sort((a, b) => rank[a.level] - rank[b.level]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts.dash, sales.dash, purchase.dash, procurement.dash, so_analysis.dash, do_analysis.dash, export_analysis.dash, import_analysis.dash, quality.dash, stock.dash, hr.dash, payroll.dash, production.dash, wo_analysis.dash, jc_analysis.dash, assets.dash, financials.dash]);
+  }, [R, accounts.dash, financials.dash, purchase.dash, assets.dash]);
   const counts = { critical: 0, warning: 0, positive: 0, info: 0 } as Record<Insight["level"], number>;
   insights.forEach((i) => (counts[i.level] += 1));
   const [levelFilter, setLevelFilter] = useState<Insight["level"] | "all">("all");
   const shown = levelFilter === "all" ? insights : insights.filter((i) => i.level === levelFilter);
 
-  // Cross-module series
   const pnl = useMemo(
     () =>
       mergeMonths({ rows: widgetOf(A, "pl")?.data, pick: { income: "income", expense: "expense" } }).map((r: any) => ({
@@ -224,17 +261,7 @@ export function DashboardPage() {
       })),
     [A],
   );
-  const soldVsMade = useMemo(
-    () =>
-      mergeMonths(
-        { rows: widgetOf(S, "trend")?.data, pick: { q: "sold" } },
-        { rows: widgetOf(P, "output")?.data, pick: { produced: "produced" } },
-      ),
-    [S, P],
-  );
-  const cashConv = widgetOf(S, "flow")?.data;
   const costMix = widgetOf(A, "exp_mix")?.data as { label: string; value: number }[] | undefined;
-  /** Largest expense accounts as vertical bars: "5101-1 - Cost of goods manufactured" → "Cost of goods manu…". */
   const costBars = useMemo(
     () =>
       costMix?.map((r, i) => {
@@ -243,17 +270,24 @@ export function DashboardPage() {
       }),
     [costMix],
   );
-  const workingCapital = useMemo(() => {
-    const rows = [
-      { item: "Receivables", v: kpiOf(A, "receivable")?.value, c: "hsl(221 83% 53%)" },
-      { item: "Stock", v: kpiOf(ST, "value")?.value, c: "hsl(199 89% 48%)" },
-      { item: "Cash & bank", v: kpiOf(A, "cash")?.value, c: "hsl(160 84% 39%)" },
-      { item: "Payables", v: kpiOf(A, "payable")?.value, c: "hsl(351 95% 59%)" },
+  const position = useMemo(() => {
+    if (!R && !A) return undefined;
+    return [
+      { item: "Plot receivables", v: R?.receivables.total ?? 0, color: "hsl(221 83% 53%)" },
+      { item: "Cash & bank", v: kpiOf(A, "cash")?.value ?? 0, color: "hsl(160 84% 39%)" },
+      { item: "Supplier payables", v: kpiOf(A, "payable")?.value ?? 0, color: "hsl(35 92% 50%)" },
+      ...(R?.land ? [{ item: "Due to land owners", v: R.land.money.balance, color: "hsl(351 95% 59%)" }] : []),
     ];
-    return rows.every((r) => r.v == null) ? undefined : rows.map((r) => ({ item: r.item, v: r.v ?? 0, color: r.c }));
-  }, [A, ST]);
+  }, [R, A]);
   const totals = pnl.reduce((t: { i: number; e: number }, r: any) => ({ i: t.i + (r.income ?? 0), e: t.e + (r.expense ?? 0) }), { i: 0, e: 0 });
   const periodMargin = totals.i ? ((totals.i - totals.e) / totals.i) * 100 : null;
+  const fm = (v: number) => formatKpi(v, "money", currency);
+
+  const k = R?.kpis;
+  const mtdDelta = k && k.mtd.prev ? ((k.mtd.now - k.mtd.prev) / k.mtd.prev) * 100 : null;
+  const recent = R?.trend.slice(-3) ?? [];
+  const eff3 = recent.filter((t) => t.due).map((t) => t.efficiency);
+  const efficiency = eff3.length ? eff3.reduce((a, b) => a + b, 0) / eff3.length : null;
 
   const chartSkeleton = <Skeleton className="h-[280px] rounded-md" />;
 
@@ -261,7 +295,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Executive Dashboard"
-        subtitle={`Whole-mill performance · ${period.label}${company ? ` · ${company}` : ""}`}
+        subtitle={`Housing scheme performance${R?.land?.project ? ` · ${R.land.project}` : ""}${company ? ` · ${company}` : ""}`}
         icon={<Gauge className="h-5 w-5" />}
         actions={
           <Button
@@ -270,7 +304,8 @@ export function DashboardPage() {
             disabled={busy}
             onClick={() => {
               setRefreshToken((t) => t + 1);
-              Object.values(all).forEach((m) => void m.mutate());
+              void re.mutate();
+              Object.values(all).forEach((m) => void m!.mutate());
             }}
           >
             <RefreshCw className={cn("mr-1.5 h-4 w-4", busy && "animate-spin")} /> Refresh
@@ -290,8 +325,10 @@ export function DashboardPage() {
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-indigo-400/20 blur-3xl" />
         <div className="relative mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-teal-200">{period.label}</p>
-            <h2 className="text-xl font-semibold sm:text-2xl">How the mill is performing</h2>
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-200">
+              {k ? `${k.projects} project${k.projects === 1 ? "" : "s"} · ${k.blocks} blocks · ${k.plots_total} plots` : "Real estate"}
+            </p>
+            <h2 className="text-xl font-semibold sm:text-2xl">How the scheme is performing</h2>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             {(["critical", "warning", "positive"] as const).map((lvl) => {
@@ -309,31 +346,45 @@ export function DashboardPage() {
                 </button>
               );
             })}
-            <span className="flex items-center rounded-full bg-white/15 px-3 py-1 text-white/90 ring-1 ring-white/30">
-              {loaded}/{shownModules.length} modules loaded
-            </span>
           </div>
         </div>
-        <div className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <HeroMetric label="Revenue" kpi={kpiOf(A, "income")} currency={currency} onClick={() => openDrill("accounts", kpiOf(A, "income"))} />
+        <div className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <HeroMetric
-            label="Net profit"
-            kpi={kpiOf(A, "profit")}
+            label="Collected"
+            kpi={k && kpi("mtd", "Collected", k.mtd.now, "money", R!.trend.map((t) => t.collected), mtdDelta)}
             currency={currency}
-            onClick={() => openDrill("accounts", kpiOf(A, "profit"))}
-            sub={kpiOf(A, "margin") ? `Margin ${formatKpi(kpiOf(A, "margin")!.value, "percent", currency)}` : undefined}
+            sub={k ? `This month (${k.mtd.days} d) · last month ${fm(k.mtd.prev)}` : undefined}
+            onClick={() => navigate("/re/insights")}
           />
-          <HeroMetric label="Cash & bank" kpi={kpiOf(A, "cash")} currency={currency} sub={kpiOf(A, "cash")?.hint ?? undefined} onClick={() => openDrill("accounts", kpiOf(A, "cash"))} />
-          {hasProduction ? (
+          <HeroMetric
+            label="Sales booked"
+            kpi={k && kpi("booked", "Booked", k.booked, "money", R!.trend.map((t) => t.booked))}
+            currency={currency}
+            sub={k ? `${k.bookings} bookings · ${k.recovery_pct}% received` : undefined}
+            onClick={() => navigate("/re/insights")}
+          />
+          <HeroMetric
+            label="Receivable from buyers"
+            kpi={R && kpi("rec", "Receivable", R.receivables.total, "money")}
+            currency={currency}
+            sub={R ? `Overdue ${fm(R.receivables.overdue)} (${R.receivables.overdue_pct}%)` : undefined}
+            onClick={() => navigate("/re/today")}
+          />
+          <HeroMetric
+            label="Plots sold"
+            kpi={k && kpi("plots", "Plots sold", k.plots_sold, "number")}
+            currency={currency}
+            sub={k ? `of ${k.plots_total} · ${k.sold_pct}% · unsold ${fm(k.unsold_value)}` : undefined}
+            onClick={() => navigate("/re/plots")}
+          />
+          {R?.land !== null && (
             <HeroMetric
-              label="Yarn produced"
-              kpi={kpiOf(P, "produced")}
+              label="Land acquired"
+              kpi={R?.land ? kpi("land", "Land", R.land.acquired_pct, "percent") : undefined}
               currency={currency}
-              onClick={() => openDrill("production", kpiOf(P, "produced"))}
-              sub={kpiOf(P, "yield") ? `Yield ${formatKpi(kpiOf(P, "yield")!.value, "percent", currency)} · plan ${formatKpi(kpiOf(P, "achievement")?.value ?? 0, "percent", currency)}` : undefined}
+              sub={R?.land ? `${kanal(R.land.acquired_kanal)} / ${kanal(R.land.target_kanal)} kanal` : undefined}
+              onClick={() => navigate("/re/land")}
             />
-          ) : (
-            <HeroMetric label="Receivables" kpi={kpiOf(A, "receivable")} currency={currency} onClick={() => openDrill("accounts", kpiOf(A, "receivable"))} />
           )}
         </div>
       </section>
@@ -348,7 +399,7 @@ export function DashboardPage() {
               </span>
               <div>
                 <h3 className="text-sm font-semibold">Key insights</h3>
-                <p className="text-[11px] text-muted-foreground">Generated from all modules for the period</p>
+                <p className="text-[11px] text-muted-foreground">Sales, collections, land and accounts</p>
               </div>
             </div>
             {levelFilter !== "all" && (
@@ -374,8 +425,32 @@ export function DashboardPage() {
 
         <ChartCard
           className="xl:col-span-2"
-          title="Revenue, expenses & profit margin"
-          subtitle={periodMargin != null ? `Profit margin ${periodMargin.toFixed(1)}% for the period` : "Monthly"}
+          title="Sales booked vs collected"
+          subtitle={efficiency != null ? `Last 12 months · collection efficiency ${efficiency.toFixed(0)}% over the last 3 months` : "Last 12 months"}
+        >
+          {R ? (
+            <ComboChart
+              data={R.trend}
+              xKey="month"
+              money
+              currency={currency}
+              legend
+              dualAxis
+              series={[
+                { key: "booked", label: "Booked" },
+                { key: "collected", label: "Collected", color: "hsl(160 84% 39%)" },
+                { key: "efficiency", label: "Dues paid %", type: "line", axis: "right", color: "hsl(35 92% 50%)" },
+              ]}
+            />
+          ) : (
+            chartSkeleton
+          )}
+        </ChartCard>
+
+        <ChartCard
+          className="xl:col-span-2"
+          title="Income, expenses & profit margin"
+          subtitle={periodMargin != null ? `${period.label} · profit margin ${periodMargin.toFixed(1)}%` : period.label}
         >
           {pnl.length ? (
             <ComboChart
@@ -386,7 +461,7 @@ export function DashboardPage() {
               legend
               dualAxis
               series={[
-                { key: "income", label: "Revenue" },
+                { key: "income", label: "Income" },
                 { key: "expense", label: "Expenses", color: "hsl(351 95% 59%)" },
                 { key: "margin", label: "Profit margin %", type: "line", axis: "right", color: "hsl(160 84% 39%)" },
               ]}
@@ -395,54 +470,103 @@ export function DashboardPage() {
             chartSkeleton
           )}
         </ChartCard>
+      </div>
 
-        <ChartCard
-          className="xl:col-span-2"
-          title={hasProduction ? "Sold vs produced" : "Quantity sold"}
-          subtitle={hasProduction ? "Quantity invoiced to customers against quantity produced" : "Quantity invoiced to customers per month"}
-        >
-          {soldVsMade.length ? (
-            <LineChart
-              data={soldVsMade}
-              xKey="month"
+      {/* Where the project stands */}
+      <div>
+        <h3 className="mb-3 text-sm font-semibold">Where the project stands</h3>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <ChartCard title="Plots by status" subtitle={k ? `${k.plots_sold} of ${k.plots_total} plots sold (${k.sold_pct}%)` : "Inventory"}>
+            {R ? (
+              <DonutChart data={R.mix.status.map((s) => ({ label: s.name, value: Number(s.value), color: PLOT_COLORS[s.name] }))} />
+            ) : (
+              chartSkeleton
+            )}
+          </ChartCard>
+          {R?.land !== null && (
+            <ChartCard
+              title="Land acquisition"
+              subtitle={R?.land ? `${kanal(R.land.acquired_kanal)} / ${kanal(R.land.target_kanal)} · ${R.land.acquired_pct}% acquired` : "Kanal by stage"}
+            >
+              {R?.land ? (
+                <BarChart data={R.land.bank} xKey="layer" colorKey="color" angledLabels series={[{ key: "kanal", label: "Kanal" }]} />
+              ) : (
+                chartSkeleton
+              )}
+            </ChartCard>
+          )}
+          <ChartCard title="Overdue installments by age" subtitle={R ? `${fm(R.receivables.overdue)} overdue of ${fm(R.receivables.total)} receivable` : "Ageing"}>
+            {R ? (
+              <BarChart
+                data={R.receivables.aging.map((a, i) => ({ ...a, color: ["hsl(45 93% 47%)", "hsl(35 92% 50%)", "hsl(20 90% 48%)", "hsl(351 95% 59%)"][i] }))}
+                xKey="name"
+                money
+                currency={currency}
+                colorKey="color"
+                series={[{ key: "value", label: "Overdue" }]}
+              />
+            ) : (
+              chartSkeleton
+            )}
+          </ChartCard>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <ChartCard title="Blocks: plots sold vs available" subtitle="Inventory per block">
+          {R ? (
+            <BarChart
+              data={R.blocks}
+              xKey="block"
+              stacked
               legend
               series={[
-                ...(hasProduction ? [{ key: "produced", label: "Produced", color: "hsl(173 80% 36%)" }] : []),
                 { key: "sold", label: "Sold", color: "hsl(221 83% 53%)" },
+                { key: "available", label: "Available", color: "hsl(160 84% 39%)" },
               ]}
             />
+          ) : (
+            chartSkeleton
+          )}
+        </ChartCard>
+        <ChartCard title="Expected collections" subtitle="Installments falling due in the next 6 months (unpaid part)">
+          {R ? (
+            <BarChart data={R.forecast} xKey="month" money currency={currency} series={[{ key: "expected", label: "Expected", color: "hsl(199 89% 48%)" }]} />
+          ) : (
+            chartSkeleton
+          )}
+        </ChartCard>
+        <ChartCard title="Financial position" subtitle="Money to receive, in hand and to pay">
+          {position ? (
+            <BarChart data={position} xKey="item" money currency={currency} colorKey="color" angledLabels series={[{ key: "v", label: "Amount" }]} />
           ) : (
             chartSkeleton
           )}
         </ChartCard>
       </div>
 
+      {/* Real-estate shortcuts */}
+      <div>
+        <h3 className="mb-3 text-sm font-semibold">Real estate</h3>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          <ReCard to="/re/plots" icon={Grid3x3} title="Plots" accent="hsl(221 83% 53%)"
+            lines={[["Sold", k ? `${k.plots_sold}/${k.plots_total}` : "…"], ["Unsold value", k ? fm(k.unsold_value) : "…"]]} />
+          <ReCard to="/re/insights" icon={HandCoins} title="Sales & collections" accent="hsl(160 84% 39%)"
+            lines={[["Booked", k ? fm(k.booked) : "…"], ["Received", k ? `${k.recovery_pct}%` : "…"]]} />
+          <ReCard to="/re/today" icon={AlertTriangle} title="Recovery" accent="hsl(351 95% 59%)"
+            lines={[["Overdue", R ? fm(R.receivables.overdue) : "…"], ["Society dues", R ? fm(R.receivables.society) : "…"]]} />
+          {R?.land !== null && (
+            <ReCard to="/re/land" icon={LandPlot} title="Land acquisition" accent="hsl(142 71% 35%)"
+              lines={[["Acquired", R?.land ? `${R.land.acquired_pct}%` : "…"], ["Owed to sellers", R?.land ? fm(R.land.money.balance) : "…"]]} />
+          )}
+          <ReCard to="/re/map" icon={MapIcon} title="Society map" accent="hsl(262 83% 58%)"
+            lines={[["Blocks", k ? String(k.blocks) : "…"], ["Projects", k ? String(k.projects) : "…"]]} />
+          <ReCard to="/re/development" icon={Wrench} title="Development" accent="hsl(35 92% 50%)"
+            lines={[["Budget vs actual", "Roads, sewerage, utilities"]]} />
+        </div>
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-3">
-        <ChartCard title="Working capital" subtitle={`Balances on ${period.range.to}`}>
-          {workingCapital ? (
-            <BarChart data={workingCapital} xKey="item" money currency={currency} colorKey="color" series={[{ key: "v", label: "Amount" }]} />
-          ) : (
-            chartSkeleton
-          )}
-        </ChartCard>
-        <ChartCard title="Cash conversion" subtitle="Ordered, invoiced and collected each month">
-          {cashConv ? (
-            <LineChart
-              data={cashConv}
-              xKey="month"
-              money
-              currency={currency}
-              legend
-              series={[
-                { key: "ordered", label: "Ordered" },
-                { key: "invoiced", label: "Invoiced" },
-                { key: "collected", label: "Collected" },
-              ]}
-            />
-          ) : (
-            chartSkeleton
-          )}
-        </ChartCard>
         <ChartCard title="Cost structure" subtitle="Largest expense accounts">
           {costBars ? (
             <BarChart data={costBars} xKey="account" money currency={currency} colorKey="color" angledLabels height={280} series={[{ key: "v", label: "Expense" }]} />
@@ -450,25 +574,23 @@ export function DashboardPage() {
             chartSkeleton
           )}
         </ChartCard>
-      </div>
-
-      {/* Module cards */}
-      <div>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h3 className="text-sm font-semibold">By module</h3>
-          <Link to="/analytics/accounts" className="text-xs text-primary hover:underline">
-            Open analytics <ArrowRight className="inline h-3 w-3" />
-          </Link>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {shownModules.map((m) => (
-            <ModuleCard key={m.id} id={m.id} dash={all[m.id].dash} currency={currency} />
-          ))}
+        <div className="lg:col-span-2">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Building2 className="h-4 w-4" /> Accounts & company</h3>
+            <Link to="/analytics/accounts" className="text-xs text-primary hover:underline">
+              Open analytics <ArrowRight className="inline h-3 w-3" />
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {shownModules.map((m) => (
+              <ModuleCard key={m.id} id={m.id} dash={all[m.id]?.dash} currency={currency} />
+            ))}
+          </div>
         </div>
       </div>
 
       <p className="text-right text-[11px] text-muted-foreground">
-        Deltas compare the last month in the period with the month before · figures cached up to 15 minutes
+        Real-estate figures are live · accounts figures follow the period and are cached up to 15 minutes
       </p>
 
       <DrillDialog

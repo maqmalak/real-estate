@@ -21,6 +21,22 @@ import {
   usePeriod,
   type Kpi,
 } from "./analytics-kit";
+import { ReAccountsPanel } from "./ReAccountsPanel";
+
+/** Tiles with no document list behind them (real-estate QA/QC figures computed from readings). */
+const NO_DRILL = new Set(["quality.site_pass", "quality.cube", "quality.compaction"]);
+/** Whole dashboards whose tiles have no document list behind them. */
+const NO_DRILL_MODULES = new Set(["land_purchase"]);
+
+/** Real-estate wording for the generic Accounts widgets (titles come from mm_core). */
+const RE_TITLES: Record<string, string> = {
+  "Where the money went": "Top expense accounts",
+  "Receivable ageing by customer": "Plot buyers: receivable ageing",
+  "Receivable ageing buckets": "Plot buyers: ageing buckets",
+  "Payable ageing by supplier": "Contractors & land owners: payable ageing",
+  "Payable ageing buckets": "Contractors & land owners: ageing buckets",
+  "Receivables vs payables ageing": "Buyers vs contractors & land owners: ageing",
+};
 
 /** One module's dashboard (Accounts, Purchase, Production, Stock, Sales, HR, Payroll, Assets) for a fiscal period. */
 export function AnalyticsDashboardPage({ module: fixedModule }: { module?: string } = {}) {
@@ -55,7 +71,7 @@ export function AnalyticsDashboardPage({ module: fixedModule }: { module?: strin
     <div className="space-y-6">
       <PageHeader
         title={`${meta.label} dashboard`}
-        subtitle={`${meta.subtitle} · ${period.label}`}
+        subtitle={`${module === "accounts" ? "Plot sales, land and development cost, buyers, land owners and cash" : meta.subtitle} · ${period.label}`}
         icon={<Icon className="h-5 w-5" />}
         actions={
           <Button
@@ -116,12 +132,16 @@ export function AnalyticsDashboardPage({ module: fixedModule }: { module?: strin
       ) : dash ? (
         <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-4 transition-opacity", isValidating && "opacity-60")}>
           {dash.kpis.map((k) => (
-            <KpiTile key={k.key} kpi={k} currency={currency} accent={meta.accent} onClick={() => setDrill(k)} />
+            <KpiTile key={k.key} kpi={k} currency={currency} accent={meta.accent} onClick={NO_DRILL_MODULES.has(module) || NO_DRILL.has(`${module}.${k.key}`) ? undefined : () => setDrill(k)} />
           ))}
         </div>
       ) : null}
 
       {dash?.insights && <InsightStrip insights={dash.insights} />}
+
+      {module === "accounts" && !period.invalid && (
+        <ReAccountsPanel range={period.range} company={company} currency={currency} refreshToken={refreshToken} />
+      )}
 
       {module === "financials" && (
         <Card className="flex flex-wrap items-center gap-2 p-3">
@@ -154,7 +174,7 @@ export function AnalyticsDashboardPage({ module: fixedModule }: { module?: strin
       ) : dash ? (
         <div className={cn("grid gap-4 lg:grid-cols-3 transition-opacity", isValidating && "opacity-60")}>
           {dash.widgets.map((w) => (
-            <ChartCard key={w.id} title={w.title} subtitle={w.subtitle ?? undefined} className={cn(w.span >= 2 && "lg:col-span-2", w.span >= 3 && "lg:col-span-3")}>
+            <ChartCard key={w.id} title={(module === "accounts" && RE_TITLES[w.title]) || w.title} subtitle={w.subtitle ?? undefined} className={cn(w.span >= 2 && "lg:col-span-2", w.span >= 3 && "lg:col-span-3")}>
               {isEmptyWidget(w) ? (
                 <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">No data in this period.</div>
               ) : (

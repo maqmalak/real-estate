@@ -777,3 +777,16 @@ export function useMonthlyTrialBalanceTrend(
 
   return { data, isLoading, error, mutate };
 }
+
+/** The fiscal year to open a report on: the one containing today (else the latest that has started, else the first listed).
+ * Not simply the newest — a future year already set up (e.g. 2027-2028) would start after today. */
+export function currentFiscalYear<T extends { name: string; year_start_date?: string; year_end_date?: string; disabled?: 0 | 1 | boolean }>(fys: T[]): T | undefined {
+  const today = new Date().toISOString().slice(0, 10);
+  const live = fys.filter((f) => !f.disabled && f.year_start_date && f.year_end_date);
+  const start = (f: T) => f.year_start_date ?? "";
+  return (
+    live.find((f) => start(f) <= today && today <= (f.year_end_date ?? "")) ??
+    [...live].sort((a, b) => start(b).localeCompare(start(a))).find((f) => start(f) <= today) ??
+    fys[0]
+  );
+}

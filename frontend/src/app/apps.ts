@@ -235,7 +235,7 @@ export const APPS: AppTile[] = [
   // ------------------------------------------------------------------ Operations
   {
     id: "purchase",
-    label: "Buying",
+    label: "Purchases",
     tagline: "Procure to Pay",
     group: "Operations",
     description: "From material request to supplier invoice, with import costing and landed cost.",
@@ -247,14 +247,14 @@ export const APPS: AppTile[] = [
   {
     id: "selling",
     label: "Selling",
-    tagline: "Order to Cash",
+    tagline: "Booking to Cash",
     group: "Operations",
-    description: "Domestic and export orders through delivery, invoicing and collection.",
+    description: "Plot bookings, installments, invoicing and collection.",
     icon: ShoppingBag,
-    to: "/selling/sales-orders",
+    to: "/re/insights",
     colorClass: "bg-green-500/10 text-green-600 dark:text-green-400",
     module: ["Selling"],
-    features: ["Sales orders", "Delivery notes", "Sales invoices", "Export & LC proforma"],
+    features: ["Bookings & collections", "Sales invoices", "Customers", "Price lists"],
   },
   {
     id: "production",
