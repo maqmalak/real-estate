@@ -1,7 +1,8 @@
 """QA/QC for a housing scheme: construction-material tests on receipt, site-works tests on material issued to the
 blocks, quality procedures and goals — and a demo generator for the Zarmeen Gardens data.
 
-    bench --site <site> execute realestate.quality_setup.setup        # masters only (templates, procedures, goals)
+    bench --site <site> execute realestate.quality_setup.setup        # masters only (templates, procedures, goals) + access
+    bench --site <site> execute realestate.quality_setup.grant_access # only the role permissions
     bench --site <site> execute realestate.quality_setup.demo         # + inspections, NCs, reviews, CAPA (demo sites)
 
 Both are idempotent: masters are created once, and a receipt / issue that already has an inspection is skipped.
@@ -87,8 +88,40 @@ def _template(name, specs):
 	return name
 
 
+# Who works with QA/QC on a housing scheme. ERPNext gives Quality Inspection to "Quality Manager" only, so store,
+# purchase and site staff could not even see the tests of the material they receive.
+QA_USERS = ("Stock User", "Purchase User", "Projects User")
+QA_MANAGERS = ("Stock Manager", "Purchase Manager", "Projects Manager")
+QA_RECORDS = ("Non Conformance", "Quality Review", "Quality Action", "Quality Goal", "Quality Procedure")
+QA_MASTERS = ("Quality Inspection Template", "Quality Inspection Parameter", "Quality Inspection Parameter Group")
+
+
+def grant_access():
+	"""Store / purchase / projects users: view, record and submit inspections, view the rest; their managers also cancel
+	inspections and keep templates, procedures, goals, NCs and CAPA. Adds Custom DocPerms only (never removes any)."""
+	from frappe.permissions import add_permission, update_permission_property
+
+	def give(doctype, role, rights):
+		if not frappe.db.exists("DocType", doctype) or not frappe.db.exists("Role", role):
+			return
+		add_permission(doctype, role, 0)  # copies the standard rules into Custom DocPerm the first time
+		for right in rights:
+			update_permission_property(doctype, role, 0, right, 1, validate=False)
+
+	for role in QA_USERS:
+		give("Quality Inspection", role, ("read", "write", "create", "submit", "print", "export", "report"))
+		for dt in QA_MASTERS + QA_RECORDS:
+			give(dt, role, ("read", "print", "export", "report"))
+	for role in QA_MANAGERS:
+		give("Quality Inspection", role, ("read", "write", "create", "submit", "cancel", "amend", "print", "export", "report"))
+		for dt in QA_MASTERS + QA_RECORDS:
+			give(dt, role, ("read", "write", "create", "delete", "print", "export", "report"))
+	frappe.clear_cache()
+
+
 def setup():
 	"""Templates, procedures and goals. Links each material to its receipt template (inspection stays optional)."""
+	grant_access()
 	# Lab results come back after the receipt is posted: allow a test against a submitted receipt without making
 	# "inspection required before purchase" block every receipt that has no test.
 	frappe.db.set_single_value("Stock Settings", "allow_to_make_quality_inspection_after_purchase_or_delivery", 1)
